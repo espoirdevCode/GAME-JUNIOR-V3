@@ -1,0 +1,169 @@
+extends CharacterBody3D
+
+const Perso = preload("res://scripts/perso.gd")
+const ACTIONS := {KEY_F: "fight", KEY_T: "talk", KEY_C: "sit", KEY_K: "death", KEY_R: "fix", KEY_G: "pickup", KEY_V: "dance", KEY_X: "roll", KEY_H: "hit", KEY_P: "push", KEY_J: "jab"}
+
+const RECUL := 0.35  # distance entre Junior et le centre de la chaise
+
+@export var walk_speed: float = 1.6
+@export var run_speed: float = 4.0
+@export var jump_velocity: float = 4.5
+@export var acceleration: float = 14.0
+@export var rotation_speed: float = 10.0
+
+var touch_direction := Vector2.ZERO
+var touch_jump_requested := false
+var animator: AnimationPlayer
+var action := ""  # action en cours (combat, assis...), vide si libre
+
+var body: Node3D
+
+
+func _ready() -> void:
+	floor_snap_length = 0.3
+	var forme := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.25
+	capsule.height = 1.65
+	forme.shape = capsule
+	forme.position.y = 0.825
+	add_child(forme)
+	var camera := Camera3D.new()
+	camera.name = "Camera3D"
+	camera.position = Vector3(0, 2.5, 4.2)
+	camera.rotation.x = -0.314
+	add_child(camera)
+	body = Perso.creer(Color("9fd3e6"), 0.93)
+	add_child(body)
+	animator = body.find_children("*", "AnimationPlayer", true, false)[0]
+	animator.playback_default_blend_time = 0.2
+	animator.animation_finished.connect(_on_animation_finished)
+	jouer("idle")
+
+
+func jouer(nom: String, fondu := -1.0) -> void:
+	animator.play("jeu/" + nom, fondu)
+
+
+func _unhandled_key_input(event: InputEvent) -> void:
+	if not event.pressed or event.echo or not ACTIONS.has(event.physical_keycode):
+		return
+	var wanted: String = ACTIONS[event.physical_keycode]
+	if wanted == "sit":
+		_asseoir()
+	elif action in ["sit", "ground"]:
+		if wanted == "talk" and action == "sit":
+			jouer("sit_talk")
+	elif action == "" and is_on_floor():
+		play_action(wanted)
+
+
+# Chaise la plus proche (groupe "chaise", son axe Z indique l'avant).
+func chaise_proche() -> Node3D:
+	for chaise: Node3D in get_tree().get_nodes_in_group("chaise"):
+		if Vector2(chaise.global_position.x - global_position.x, chaise.global_position.z - global_position.z).length() < 1.1:
+			return chaise
+	return null
+
+
+func _asseoir() -> void:
+	if action == "sit":
+		play_action("stand")
+	elif action == "ground":
+		action = ""
+	elif action == "" and is_on_floor():
+		var chaise := chaise_proche()
+		if chaise == null:
+			action = "ground"
+			jouer("ground", 0.6)
+			return
+		# Junior se place devant le siège, se tourne, puis s'assoit.
+		action = "turn"
+		velocity = Vector3.ZERO
+		var avant := chaise.global_basis.z
+		var tween := create_tween().set_parallel()
+		tween.tween_property(self, "global_position", chaise.global_position + avant * RECUL, 0.4)
+		tween.tween_property(body, "rotation:y", lerp_angle(body.rotation.y, atan2(avant.x, avant.z), 1.0), 0.4)
+		jouer("walk")
+		tween.chain().tween_callback(play_action.bind("sit"))
+
+
+func play_action(animation_name: String) -> void:
+	if animator.has_animation("jeu/" + animation_name):
+		action = animation_name
+		jouer(animation_name)
+
+
+func _on_animation_finished(finished: StringName) -> void:
+	if finished == &"jeu/sit":
+		jouer("sit_idle")  # reste assis jusqu'à la touche C
+	elif finished != &"jeu/death":
+		action = ""
+
+
+func _physics_process(delta: float) -> void:
+	if not is_on_floor():
+		velocity += get_gravity() * delta
+
+	var input := Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down")
+	# Touches physiques : WASD sur QWERTY, ZQSD sur AZERTY.
+	var keys := Vector2(
+		float(Input.is_physical_key_pressed(KEY_D)) - float(Input.is_physical_key_pressed(KEY_A)),
+		float(Input.is_physical_key_pressed(KEY_S)) - float(Input.is_physical_key_pressed(KEY_W)))
+	if keys != Vector2.ZERO:
+		input = keys.normalized()
+	if touch_direction.length() > 0.1:
+		input = touch_direction
+
+	var jump := Input.is_action_just_pressed("ui_accept") or touch_jump_requested
+	touch_jump_requested = false
+
+	# Bouger ou sauter interrompt combat, discussion et mort (pas le fait d'être assis).
+	if action in ["fight", "jab", "talk", "death", "fix", "pickup", "dance", "push", "interact"] and (input != Vector2.ZERO or jump):
+		action = ""
+	if action != "":
+		input = Vector2.ZERO
+		jump = false
+
+	if jump and is_on_floor():
+		velocity.y = jump_velocity
+
+	var direction := Vector3(input.x, 0.0, input.y)
+	var speed := run_speed if Input.is_key_pressed(KEY_SHIFT) else walk_speed
+	if Input.is_physical_key_pressed(KEY_B):
+		speed = run_speed * 1.5
+	if Input.is_physical_key_pressed(KEY_CTRL):
+		speed = walk_speed * 0.6
+	var target := direction * speed
+	velocity.x = move_toward(velocity.x, target.x, acceleration * delta)
+	velocity.z = move_toward(velocity.z, target.z, acceleration * delta)
+	if direction != Vector3.ZERO:
+		body.rotation.y = lerp_angle(body.rotation.y, atan2(direction.x, direction.z), rotation_speed * delta)
+
+	move_and_slide()
+	if action == "":
+		_update_motion(Vector2(velocity.x, velocity.z).length())
+
+
+func _update_motion(speed: float) -> void:
+	var wanted := "idle"
+	if not is_on_floor():
+		wanted = "jump"
+	elif Input.is_physical_key_pressed(KEY_CTRL):
+		wanted = "crouch_walk" if speed > 0.15 else "crouch"
+	elif speed > 4.6:
+		wanted = "sprint"
+	elif speed > 2.4:
+		wanted = "run"
+	elif speed > 0.15:
+		wanted = "walk"
+	if animator.assigned_animation != "jeu/" + wanted:
+		jouer(wanted)
+
+
+func set_touch_direction(value: Vector2) -> void:
+	touch_direction = value.limit_length(1.0)
+
+
+func request_touch_jump() -> void:
+	touch_jump_requested = true
