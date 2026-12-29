@@ -10,6 +10,7 @@ const RECUL := 0.3  # la pose assise recule le bassin de 0,3 m : il tombe sur le
 @export var jump_velocity: float = 4.5
 @export var acceleration: float = 14.0
 @export var rotation_speed: float = 10.0
+@export var force_poussee: float = 60.0  # newtons
 
 var touch_direction := Vector2.ZERO
 var touch_jump_requested := false
@@ -18,7 +19,7 @@ var action := ""  # action en cours (combat, assis...), vide si libre
 
 var body: Node3D
 var _forme: CollisionShape3D
-var _sur_chaise := false
+var _installe := false  # sur une chaise ou sur le lit
 var _place_debout := Vector3.ZERO  # où revenir en se relevant
 
 
@@ -53,6 +54,7 @@ func _ready() -> void:
 func jouer(nom: String, fondu := -1.0) -> void:
 	if not animator.has_animation("jeu/" + nom):
 		return
+	animator.clear_queue()
 	animator.play("jeu/" + nom, fondu)
 
 
@@ -92,15 +94,42 @@ func _asseoir() -> void:
 		action = "turn"
 		velocity = Vector3.ZERO
 		# Sur une chaise, la capsule debout chevaucherait le siège et la table.
-		_sur_chaise = true
-		_place_debout = global_position
-		_forme.disabled = true
+		_installer()
 		var avant := chaise.global_basis.z
 		var tween := create_tween().set_parallel()
 		tween.tween_property(self, "global_position", chaise.global_position + avant * RECUL, 0.4)
 		tween.tween_property(body, "rotation:y", lerp_angle(body.rotation.y, atan2(avant.x, avant.z), 1.0), 0.4)
 		jouer("walk")
 		tween.chain().tween_callback(play_action.bind("sit"))
+
+
+func _installer() -> void:
+	_installe = true
+	_place_debout = global_position
+	_forme.disabled = true
+	velocity = Vector3.ZERO
+
+
+# Vrai tant que Junior n'est pas libre de ses mouvements.
+func est_occupe() -> bool:
+	return _installe or action in ["sit", "ground", "turn", "stand", "sleep", "wake"]
+
+
+func se_coucher(place: Vector3) -> void:
+	if action != "" or not is_on_floor():
+		return
+	_installer()
+	action = "sleep"
+	global_position = place
+	body.rotation.y = 0.0
+	jouer("death", 0.6)  # la fin de cette animation est la pose allongée
+
+
+func se_lever() -> void:
+	if action != "sleep":
+		return
+	action = "wake"
+	animator.play("jeu/death", 0.0, -1.5, true)
 
 
 func play_action(animation_name: String) -> void:
@@ -112,24 +141,27 @@ func play_action(animation_name: String) -> void:
 func _on_animation_finished(finished: StringName) -> void:
 	if finished == &"jeu/sit":
 		jouer("sit_idle")  # reste assis jusqu'à la touche C
-	elif finished == &"jeu/stand" and _sur_chaise:
+	elif finished == &"jeu/stand" and _installe:
 		jouer("walk")
 		var tween := create_tween()
 		tween.tween_property(self, "global_position", _place_debout, 0.4)
-		tween.tween_callback(_quitter_chaise)
+		tween.tween_callback(_se_liberer)
+	elif finished == &"jeu/death" and action == "wake":
+		global_position = _place_debout
+		_se_liberer()
 	elif finished != &"jeu/death" and finished != &"jeu/walk":
 		action = ""
 
 
-func _quitter_chaise() -> void:
-	_sur_chaise = false
+func _se_liberer() -> void:
+	_installe = false
 	_forme.disabled = false
 	action = ""
 	jouer("idle")
 
 
 func _physics_process(delta: float) -> void:
-	if _sur_chaise:  # les tweens placent Junior, la physique attend
+	if _installe:  # les tweens placent Junior, la physique attend
 		touch_jump_requested = false
 		return
 	if not is_on_floor():
@@ -173,8 +205,19 @@ func _physics_process(delta: float) -> void:
 		body.rotation.y = lerp_angle(body.rotation.y, atan2(direction.x, direction.z), rotation_speed * delta)
 
 	move_and_slide()
+	_pousser_les_objets()
 	if action == "":
 		_update_motion(Vector2(velocity.x, velocity.z).length())
+
+
+# Un CharacterBody3D ne pousse pas les corps rigides tout seul.
+func _pousser_les_objets() -> void:
+	for i in get_slide_collision_count():
+		var contact := get_slide_collision(i)
+		var objet := contact.get_collider() as RigidBody3D
+		if objet != null:
+			var direction := -contact.get_normal().slide(Vector3.UP)
+			objet.apply_central_force(direction.normalized() * force_poussee)
 
 
 func _update_motion(speed: float) -> void:
@@ -191,6 +234,10 @@ func _update_motion(speed: float) -> void:
 		wanted = "run"
 	elif speed > 0.15:
 		wanted = "walk"
+	elif animator.assigned_animation in ["jeu/jump_start", "jeu/jump"]:
+		wanted = "jump_land"
+	elif animator.assigned_animation == "jeu/jump_land" and animator.is_playing():
+		return
 	if animator.assigned_animation != "jeu/" + wanted:
 		jouer(wanted)
 

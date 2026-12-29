@@ -1,6 +1,6 @@
 # Le Prix d’une place
 Ouvrir avec Godot 4.8 puis appuyer sur F5.
-ZQSD/flèches ou joystick : bouger. E : agir. C : s’asseoir.
+ZQSD/flèches ou joystick : bouger. Espace : sauter. E : agir (histoire, porte, lit, tiroir, radio, gobelet). C : s’asseoir.
 
 ## Personnages
 - Corps et coiffures : Universal Base Characters (Quaternius, CC0).
@@ -13,3 +13,5 @@ ZQSD/flèches ou joystick : bouger. E : agir. C : s’asseoir.
 
 ## Tests
 `godot --headless --path . -s tools/test_chapitre1.gd`
+
+État du projet et limites : `docs/AUDIT_ET_VALIDATION.md`.

@@ -4,6 +4,9 @@ extends "res://scripts/decor.gd"
 const Junior = preload("res://scripts/junior.gd")
 const Fabrique = preload("res://scripts/characters/character_factory.gd")
 const PhysicsFactory = preload("res://scripts/physics/physics_factory.gd")
+const Objets = preload("res://scripts/world/house_objects.gd")
+const Interactif = preload("res://scripts/world/interactable.gd")
+const BoutonTactile = preload("res://scripts/ui/touch_button.gd")
 
 # Positions des personnages et des objets.
 const POINTS := {
@@ -37,11 +40,16 @@ var _cinema := true
 var _passer := false
 var _camera: Camera3D
 var _joystick_touch_index := -1  # -1 : libre, -2 : souris, sinon index du doigt
+var _maison: Objets
+var _message := ""
+var _message_fin := 0
 
 
 func _ready() -> void:
 	_ciel_et_lumiere()
 	_maison_interieur()
+	_maison = Objets.new(self)
+	_maison.construire()
 	_personnages()
 	_aide()
 	_cinematique()
@@ -49,7 +57,10 @@ func _ready() -> void:
 
 func _maison_interieur() -> void:
 	_bloc(Vector3(0, -0.2, 0), Vector3(11, 0.2, 8), Color("8a5a3c"))
-	_bloc(Vector3(0, 0, -4), Vector3(11, 2.8, 0.2), Color("d9a566"))
+	# Mur du fond, ouvert à l'emplacement de la porte (x de -4,35 à -3,25).
+	_bloc(Vector3(-4.925, 0, -4), Vector3(1.15, 2.8, 0.2), Color("d9a566"))
+	_bloc(Vector3(1.125, 0, -4), Vector3(8.75, 2.8, 0.2), Color("d9a566"))
+	_bloc(Vector3(-3.8, 2.1, -4), Vector3(1.1, 0.7, 0.2), Color("d9a566"))
 	for x in [-5.5, 5.5]:
 		_bloc(Vector3(x, 0, 0), Vector3(0.2, 2.8, 8), Color("c98f5a"))
 	var devant := StaticBody3D.new()  # mur invisible côté caméra
@@ -59,7 +70,6 @@ func _maison_interieur() -> void:
 	_bloc(Vector3(3.8, 0, -2.7), Vector3(2, 0.5, 2.2), Color("6b4a32"))  # lit
 	_visuel(self, Vector3(3.8, 0.56, -2.7), Vector3(1.9, 0.12, 2.1), Color("e9e2d0"))
 	_visuel(self, Vector3(1.6, 1.6, -3.88), Vector3(1.2, 0.9, 0.05), Color("8cc4e8"))  # fenêtre
-	_visuel(self, Vector3(-3.8, 1.05, -3.88), Vector3(1.1, 2.1, 0.05), Color("4a2d18"))  # porte
 	_bloc(Vector3(0.2, 0, -0.6), Vector3(1.4, 0.75, 0.8), Color("7a4a24"))  # table
 	_visuel(self, Vector3(0.5, 0.87, -0.6), Vector3(0.4, 0.24, 0.18), Color("333333"))  # radio
 	_chaise(Vector3(-1, 0, -0.6), PI / 2)
@@ -203,16 +213,17 @@ func _aide() -> void:
 	add_child(calque)
 	_objectif = _texte(calque, Control.PRESET_TOP_WIDE)
 	_dialogue = _texte(calque, Control.PRESET_BOTTOM_WIDE)
-	var boutons := HBoxContainer.new()  # pour le téléphone
+	var boutons := VBoxContainer.new()  # pour le téléphone, sous le pouce droit
 	calque.add_child(boutons)
-	for b in [["Action (E)", _interagir], ["S’asseoir (C)", func(): if not _cinema and _ligne < 0: _junior._asseoir()]]:
-		var bouton := Button.new()
+	for b in [["Action (E)", _interagir], ["S’asseoir (C)", _bouton_asseoir], ["Sauter", _bouton_sauter]]:
+		var bouton := BoutonTactile.new()
 		bouton.text = b[0]
 		bouton.focus_mode = Control.FOCUS_NONE
 		bouton.custom_minimum_size = Vector2(140, 64)
 		bouton.pressed.connect(b[1])
 		boutons.add_child(bouton)
-	boutons.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT, Control.PRESET_MODE_MINSIZE, 16)
+	boutons.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT, Control.PRESET_MODE_MINSIZE, 24)
+	boutons.position.y -= 70  # au-dessus de la ligne de dialogue
 	_fleche = Label3D.new()
 	_fleche.text = "▼"
 	_fleche.font_size = 96
@@ -220,6 +231,21 @@ func _aide() -> void:
 	_fleche.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	add_child(_fleche)
 	_manette(calque)
+
+
+func _bouton_asseoir() -> void:
+	if not _cinema and _ligne < 0:
+		_junior._asseoir()
+
+
+func _bouton_sauter() -> void:
+	if not _cinema and _ligne < 0 and not _junior.est_occupe():
+		_junior.request_touch_jump()
+
+
+func annoncer(texte: String) -> void:
+	_message = texte
+	_message_fin = Time.get_ticks_msec() + 2500
 
 
 # Joystick : souris pour les tests PC, événements tactiles natifs sur mobile.
@@ -310,7 +336,20 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _interagir() -> void:
-	if _cinema or _junior.action in ["sit", "ground", "turn"] or _etape >= ETAPES.size() or (_ligne < 0 and not _pres_de_la_cible()):
+	if _cinema:
+		return
+	if _junior.action == "sleep":
+		_junior.se_lever()
+		return
+	if _junior.est_occupe():
+		return
+	# L'histoire passe avant les objets du décor.
+	if _ligne < 0 and (_etape >= ETAPES.size() or not _pres_de_la_cible()):
+		var objet := Interactif.proche(get_tree(), _junior.global_position)
+		if objet != null:
+			(objet.get("action") as Callable).call()
+		elif _maison.porte_le_gobelet:
+			_maison.deposer_gobelet(_junior, _junior.body)
 		return
 	var repliques: Array = ETAPES[_etape][2]
 	_ligne += 1
@@ -371,11 +410,24 @@ func _process(_delta: float) -> void:
 		_objectif.text = "Objectif : " + ETAPES[_etape][0]
 	if _ligne >= 0:
 		return
+	_dialogue.text = _invite()
+
+
+# Ce que Junior peut faire là où il est.
+func _invite() -> String:
+	if Time.get_ticks_msec() < _message_fin:
+		return _message
+	if _junior.action == "sleep":
+		return "E : se lever"
+	if _junior.action in ["sit", "ground"]:
+		return "C : se relever"
+	if _junior.est_occupe():
+		return ""
 	if _etape < ETAPES.size() and _pres_de_la_cible():
-		_dialogue.text = "Appuie sur E"
-	elif _junior.action in ["sit", "ground"]:
-		_dialogue.text = "C : se relever"
-	elif _junior.chaise_proche() != null:
-		_dialogue.text = "C : s’asseoir sur la chaise"
-	else:
-		_dialogue.text = ""
+		return "Appuie sur E"
+	var objet := Interactif.proche(get_tree(), _junior.global_position)
+	if objet != null:
+		return (objet.get("invite") as Callable).call()
+	if _junior.chaise_proche() != null:
+		return "C : s’asseoir sur la chaise"
+	return "E : poser le gobelet" if _maison.porte_le_gobelet else ""

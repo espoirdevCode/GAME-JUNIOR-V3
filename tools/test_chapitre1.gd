@@ -100,6 +100,9 @@ func _lancer() -> void:
 	await _pousser(junior, Vector3(3.8, 0.05, 0), Vector2.UP, 180)
 	_verifier(junior.global_position.z > -1.7 or junior.global_position.y > 0.4, "le lit n'est pas traversé")
 
+	await _objets(chapitre, junior)
+	await _tactile(chapitre, junior)
+
 	print("Échecs : ", _echecs)
 	quit(1 if _echecs > 0 else 0)
 
@@ -111,3 +114,93 @@ func _pousser(junior: CharacterBody3D, depart: Vector3, direction: Vector2, dure
 	junior.set_touch_direction(direction)
 	await _images(duree)
 	junior.set_touch_direction(Vector2.ZERO)
+
+
+func _placer(junior: CharacterBody3D, place: Vector3) -> void:
+	junior.global_position = place
+	junior.velocity = Vector3.ZERO
+	await _images(20)
+
+
+func _objets(chapitre: Node3D, junior: CharacterBody3D) -> void:
+	var maison: RefCounted = chapitre._maison
+	for cas in [["porte", Vector3(-3.8, 0.02, -3.1), "porte_ouverte"], ["tiroir", Vector3(-4.3, 0.02, -0.8), "tiroir_ouvert"], ["radio", Vector3(0.6, 0.02, 0.3), "radio_allumee"]]:
+		await _placer(junior, cas[1])
+		chapitre._interagir()
+		await _images(60)
+		_verifier(maison.get(cas[2]) == true, cas[0] + " : ouvert ou allumé")
+		chapitre._interagir()
+		await _images(60)
+		_verifier(maison.get(cas[2]) == false, cas[0] + " : refermé ou éteint")
+
+	await _placer(junior, Vector3(-3.8, 0.02, -3.1))
+	chapitre._interagir()
+	await _images(60)
+	await _pousser(junior, Vector3(-3.8, 0.02, -3.0), Vector2.UP, 150)
+	_verifier(junior.global_position.z > -4.2, "on ne sort pas du décor par la porte (z=%.2f)" % junior.global_position.z)
+
+	await _placer(junior, Vector3(-0.2, 0.02, 0.3))
+	chapitre._interagir()
+	await _images(10)
+	_verifier(maison.gobelet.get_parent() == chapitre._main, "gobelet ramassé")
+	await _placer(junior, Vector3(1.5, 0.02, 1.5))
+	chapitre._interagir()
+	await _images(10)
+	_verifier(maison.gobelet.get_parent() == chapitre and maison.gobelet.global_position.y < 0.2, "gobelet posé au sol")
+	chapitre._interagir()
+	await _images(10)
+	_verifier(maison.porte_le_gobelet, "gobelet repris là où il a été posé")
+
+	await _placer(junior, Vector3(2.4, 0.02, -2.4))
+	var depart := junior.global_position
+	chapitre._interagir()
+	await create_timer(3.5).timeout
+	_verifier(junior.action == "sleep" and junior.global_position.y > 0.5, "Junior s'allonge sur le lit")
+	chapitre._interagir()
+	await create_timer(3.0).timeout
+	_verifier(junior.action == "" and junior.global_position.distance_to(depart) < 0.1, "Junior se relève du lit")
+
+	# Saut puis atterrissage.
+	await _placer(junior, Vector3(1.5, 0.02, 2.0))
+	junior.request_touch_jump()
+	var vues := {}
+	for i in 90:
+		await physics_frame
+		vues[junior.animator.assigned_animation] = true
+	_verifier(vues.has("jeu/jump_start") and vues.has("jeu/jump_land"), "saut : élan et atterrissage " + str(vues.keys()))
+
+	# Une chaise cède quand on la pousse.
+	var chaise: RigidBody3D = get_nodes_in_group("chaise")[0]
+	var avant := chaise.global_position
+	var axe := chaise.global_basis.x
+	await _pousser(junior, avant + axe * 0.8 + Vector3(0, 0.02, 0), Vector2(-axe.x, -axe.z), 150)
+	_verifier(chaise.global_position.distance_to(avant) > 0.1, "la chaise se pousse (%.2f m)" % chaise.global_position.distance_to(avant))
+
+
+func _doigt(index: int, place: Vector2, appuye: bool) -> void:
+	var toucher := InputEventScreenTouch.new()
+	toucher.index = index
+	toucher.position = root.get_final_transform() * place
+	toucher.pressed = appuye
+	Input.parse_input_event(toucher)
+	Input.flush_buffered_events()
+
+
+func _tactile(chapitre: Node3D, junior: CharacterBody3D) -> void:
+	await _placer(junior, Vector3(1.5, 0.02, 2.0))
+	var joystick: Control = chapitre.find_child("JoystickZone", true, false)
+	var centre := joystick.get_global_rect().get_center()
+	_doigt(0, centre + Vector2(60, 0), true)
+	await _images(30)
+	_verifier(junior.touch_direction.x > 0.5 and junior.global_position.x > 1.6, "tactile : le joystick déplace Junior")
+	var saut: Button = null
+	for bouton: Button in chapitre.find_children("*", "Button", true, false):
+		if bouton.text == "Sauter":
+			saut = bouton
+	_doigt(1, saut.get_global_rect().get_center(), true)
+	await _images(10)
+	_verifier(junior.global_position.y > 0.1, "tactile : sauter avec un 2e doigt pendant qu'on marche")
+	_doigt(1, saut.get_global_rect().get_center(), false)
+	_doigt(0, centre, false)
+	await _images(60)
+	_verifier(junior.touch_direction == Vector2.ZERO, "tactile : relâcher arrête Junior")

@@ -13,6 +13,9 @@ func _ciel_et_lumiere() -> void:
 	var soleil := DirectionalLight3D.new()
 	soleil.rotation_degrees = Vector3(-50, -30, 0)
 	soleil.shadow_enabled = true
+	# Une seule carte d'ombre sur la courte distance utile : bien moins coûteux sur mobile.
+	soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	soleil.directional_shadow_max_distance = 18.0
 	add_child(soleil)
 
 
