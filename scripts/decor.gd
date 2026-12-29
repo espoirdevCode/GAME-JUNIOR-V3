@@ -48,5 +48,3 @@ func _visuel(parent: Node3D, position_locale: Vector3, taille: Vector3, couleur:
 	visuel.material_override = matiere
 	visuel.position = position_locale
 	parent.add_child(visuel)
-
-
