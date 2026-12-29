@@ -3,6 +3,7 @@ extends "res://scripts/decor.gd"
 
 const Junior = preload("res://scripts/junior.gd")
 const Perso = preload("res://scripts/perso.gd")
+const PhysicsFactory = preload("res://scripts/physics/physics_factory.gd")
 
 # Positions des personnages et des objets.
 const POINTS := {
@@ -65,13 +66,32 @@ func _maison_interieur() -> void:
 
 
 func _chaise(place: Vector3, angle: float) -> void:
-	var chaise := Node3D.new()
+	# Une chaise est un véritable corps physique : ses formes de collision
+	# correspondent aux éléments visibles et suivent son orientation.
+	var chaise := StaticBody3D.new()
+	chaise.name = "Chaise"
 	chaise.position = place
 	chaise.rotation.y = angle
+	chaise.collision_layer = 1
+	chaise.collision_mask = 1
 	chaise.add_to_group("chaise")
 	add_child(chaise)
-	_visuel(chaise, Vector3(0, 0.42, 0), Vector3(0.45, 0.07, 0.45), Color("a9713d"))
-	_visuel(chaise, Vector3(0, 0.75, -0.2), Vector3(0.45, 0.6, 0.06), Color("a9713d"))
+
+	var siege := Vector3(0.45, 0.07, 0.45)
+	var dossier := Vector3(0.45, 0.6, 0.06)
+	PhysicsFactory.ajouter_boite(chaise, siege, Vector3(0, 0.42, 0))
+	PhysicsFactory.ajouter_boite(chaise, dossier, Vector3(0, 0.75, -0.2))
+
+	for x in [-0.18, 0.18]:
+		for z in [-0.18, 0.18]:
+			PhysicsFactory.ajouter_boite(
+				chaise,
+				Vector3(0.06, 0.4, 0.06),
+				Vector3(x, 0.2, z)
+			)
+
+	_visuel(chaise, Vector3(0, 0.42, 0), siege, Color("a9713d"))
+	_visuel(chaise, Vector3(0, 0.75, -0.2), dossier, Color("a9713d"))
 	for x in [-0.18, 0.18]:
 		for z in [-0.18, 0.18]:
 			_visuel(chaise, Vector3(x, 0.2, z), Vector3(0.06, 0.4, 0.06), Color("6b4a32"))
@@ -102,10 +122,23 @@ func _personnages() -> void:
 		elif nom == "Seau":
 			_objets[nom] = _objet(Vector3(0.28, 0.32, 0.28), couleur, base)
 		else:
-			var pnj := Perso.creer(couleur, {"Maman": 0.9, "Papa": 0.96, "Sarah": 0.65}[nom])
+			var echelle: float = {"Maman": 0.9, "Papa": 0.96, "Sarah": 0.65}[nom]
+			var pnj := Perso.creer(couleur, echelle)
 			pnj.position = base
+
+			# Les PNJ restent animés par leur AnimationPlayer, mais leur
+			# enveloppe physique est indépendante du squelette et de ses os.
+			# La forme hérite de l'échelle du modèle (Maman/Papa/Sarah).
+			var corps := StaticBody3D.new()
+			corps.name = "CollisionBody"
+			corps.collision_layer = 1
+			corps.collision_mask = 1
+			PhysicsFactory.ajouter_capsule(corps, 0.24, 1.65, Vector3(0, 0.825, 0))
+			pnj.add_child(corps)
+
 			add_child(pnj)
-			pnj.find_children("*", "AnimationPlayer", true, false)[0].play("jeu/idle")
+			var lecteur: AnimationPlayer = pnj.find_children("*", "AnimationPlayer", true, false)[0]
+			lecteur.play("jeu/idle")
 			var etiquette := Label3D.new()
 			etiquette.text = nom
 			etiquette.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -182,9 +215,13 @@ func _aide() -> void:
 	_manette(calque)
 
 
-# Joystick : glisser le doigt dans le rond en bas à gauche.
+# Joystick : souris pour les tests PC, événements tactiles natifs sur mobile.
+var _joystick_touch_index := -1
+
 func _manette(calque: CanvasLayer) -> void:
 	var zone := Panel.new()
+	zone.name = "JoystickZone"
+	zone.mouse_filter = Control.MOUSE_FILTER_STOP
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color(1, 1, 1, 0.2)
 	style.set_corner_radius_all(90)
@@ -195,11 +232,48 @@ func _manette(calque: CanvasLayer) -> void:
 	zone.offset_right = 210
 	zone.offset_top = -270
 	zone.offset_bottom = -90
-	zone.gui_input.connect(func(e: InputEvent):
-		if e is InputEventMouseButton:
-			_junior.set_touch_direction((e.position - Vector2(90, 90)) / 70.0 if e.pressed else Vector2.ZERO)
-		elif e is InputEventMouseMotion and e.button_mask != 0:
-			_junior.set_touch_direction((e.position - Vector2(90, 90)) / 70.0))
+	zone.gui_input.connect(_gerer_entree_manette.bind(zone))
+
+
+func _gerer_entree_manette(event: InputEvent, zone: Control) -> void:
+	if event is InputEventScreenTouch:
+		var toucher := event as InputEventScreenTouch
+		if toucher.pressed:
+			if _joystick_touch_index == -1:
+				_joystick_touch_index = toucher.index
+				_maj_direction_manette(toucher.position, zone)
+		elif toucher.index == _joystick_touch_index:
+			_joystick_touch_index = -1
+			_junior.set_touch_direction(Vector2.ZERO)
+
+	elif event is InputEventScreenDrag:
+		var glisser := event as InputEventScreenDrag
+		if glisser.index == _joystick_touch_index:
+			_maj_direction_manette(glisser.position, zone)
+
+	elif event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			if _joystick_touch_index == -1:
+				_joystick_touch_index = -2
+				_maj_direction_manette(event.position, zone)
+		elif _joystick_touch_index == -2:
+			_joystick_touch_index = -1
+			_junior.set_touch_direction(Vector2.ZERO)
+
+	elif event is InputEventMouseMotion and _joystick_touch_index == -2:
+		if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+			_maj_direction_manette(event.position, zone)
+
+
+func _maj_direction_manette(position_vue: Vector2, zone: Control) -> void:
+	# Conversion depuis les coordonnées du viewport vers le panneau,
+	# afin de conserver un joystick correct avec les ancres et le scaling.
+	var position_locale := zone.make_canvas_position_local(position_vue)
+	var centre := zone.size * 0.5
+	var rayon := minf(zone.size.x, zone.size.y) * 0.39
+	if rayon <= 0.0:
+		return
+	_junior.set_touch_direction((position_locale - centre) / rayon)
 
 
 func _texte(calque: CanvasLayer, place: Control.LayoutPreset) -> Label:
