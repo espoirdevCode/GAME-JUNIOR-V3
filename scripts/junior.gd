@@ -1,9 +1,9 @@
 extends CharacterBody3D
 
-const Perso = preload("res://scripts/perso.gd")
+const Fabrique = preload("res://scripts/characters/character_factory.gd")
 const ACTIONS := {KEY_F: "fight", KEY_T: "talk", KEY_C: "sit", KEY_K: "death", KEY_R: "fix", KEY_G: "pickup", KEY_V: "dance", KEY_X: "roll", KEY_H: "hit", KEY_P: "push", KEY_J: "jab"}
 
-const RECUL := 0.6  # garde Junior hors du volume physique de la chaise
+const RECUL := 0.3  # la pose assise recule le bassin de 0,3 m : il tombe sur le siège
 
 @export var walk_speed: float = 1.6
 @export var run_speed: float = 4.0
@@ -17,6 +17,9 @@ var animator: AnimationPlayer
 var action := ""  # action en cours (combat, assis...), vide si libre
 
 var body: Node3D
+var _forme: CollisionShape3D
+var _sur_chaise := false
+var _place_debout := Vector3.ZERO  # où revenir en se relevant
 
 
 func _ready() -> void:
@@ -33,12 +36,13 @@ func _ready() -> void:
 	forme.shape = capsule
 	forme.position.y = 0.825
 	add_child(forme)
+	_forme = forme
 	var camera := Camera3D.new()
 	camera.name = "Camera3D"
 	camera.position = Vector3(0, 2.5, 4.2)
 	camera.rotation.x = -0.314
 	add_child(camera)
-	body = Perso.creer(Color("9fd3e6"), 0.93)
+	body = Fabrique.creer("Junior")
 	add_child(body)
 	animator = body.find_children("*", "AnimationPlayer", true, false)[0]
 	animator.playback_default_blend_time = 0.2
@@ -47,6 +51,8 @@ func _ready() -> void:
 
 
 func jouer(nom: String, fondu := -1.0) -> void:
+	if not animator.has_animation("jeu/" + nom):
+		return
 	animator.play("jeu/" + nom, fondu)
 
 
@@ -85,6 +91,10 @@ func _asseoir() -> void:
 		# Junior se place devant le siège, se tourne, puis s'assoit.
 		action = "turn"
 		velocity = Vector3.ZERO
+		# Sur une chaise, la capsule debout chevaucherait le siège et la table.
+		_sur_chaise = true
+		_place_debout = global_position
+		_forme.disabled = true
 		var avant := chaise.global_basis.z
 		var tween := create_tween().set_parallel()
 		tween.tween_property(self, "global_position", chaise.global_position + avant * RECUL, 0.4)
@@ -102,11 +112,26 @@ func play_action(animation_name: String) -> void:
 func _on_animation_finished(finished: StringName) -> void:
 	if finished == &"jeu/sit":
 		jouer("sit_idle")  # reste assis jusqu'à la touche C
-	elif finished != &"jeu/death":
+	elif finished == &"jeu/stand" and _sur_chaise:
+		jouer("walk")
+		var tween := create_tween()
+		tween.tween_property(self, "global_position", _place_debout, 0.4)
+		tween.tween_callback(_quitter_chaise)
+	elif finished != &"jeu/death" and finished != &"jeu/walk":
 		action = ""
 
 
+func _quitter_chaise() -> void:
+	_sur_chaise = false
+	_forme.disabled = false
+	action = ""
+	jouer("idle")
+
+
 func _physics_process(delta: float) -> void:
+	if _sur_chaise:  # les tweens placent Junior, la physique attend
+		touch_jump_requested = false
+		return
 	if not is_on_floor():
 		velocity += get_gravity() * delta
 
@@ -132,6 +157,8 @@ func _physics_process(delta: float) -> void:
 
 	if jump and is_on_floor():
 		velocity.y = jump_velocity
+		jouer("jump_start", 0.1)
+		animator.queue("jeu/jump")
 
 	var direction := Vector3(input.x, 0.0, input.y)
 	var speed := run_speed if Input.is_key_pressed(KEY_SHIFT) else walk_speed
@@ -153,6 +180,8 @@ func _physics_process(delta: float) -> void:
 func _update_motion(speed: float) -> void:
 	var wanted := "idle"
 	if not is_on_floor():
+		if animator.assigned_animation == "jeu/jump_start":
+			return
 		wanted = "jump"
 	elif Input.is_physical_key_pressed(KEY_CTRL):
 		wanted = "crouch_walk" if speed > 0.15 else "crouch"

@@ -2,7 +2,7 @@
 extends "res://scripts/decor.gd"
 
 const Junior = preload("res://scripts/junior.gd")
-const Perso = preload("res://scripts/perso.gd")
+const Fabrique = preload("res://scripts/characters/character_factory.gd")
 const PhysicsFactory = preload("res://scripts/physics/physics_factory.gd")
 
 # Positions des personnages et des objets.
@@ -120,12 +120,8 @@ func _objet(taille: Vector3, couleur: Color, place: Vector3) -> Node3D:
 func _personnages() -> void:
 	_junior = Junior.new()
 	add_child(_junior)
-	var squelette: Skeleton3D = _junior.body.find_children("*", "Skeleton3D", true, false)[0]
-	_main = BoneAttachment3D.new()
-	squelette.add_child(_main)
-	for i in squelette.get_bone_count():
-		if squelette.get_bone_name(i).replace("_", ".").ends_with("hand.R"):
-			_main.bone_name = squelette.get_bone_name(i)
+	_main = Fabrique.main_droite(_junior.body)
+	Fabrique.porter_haut(_junior.body, false)  # la chemise est sur le lit
 	for nom: String in POINTS:
 		var base: Vector3 = POINTS[nom][0]
 		var couleur: Color = POINTS[nom][1]
@@ -134,8 +130,7 @@ func _personnages() -> void:
 		elif nom == "Seau":
 			_objets[nom] = _objet(Vector3(0.28, 0.32, 0.28), couleur, base)
 		else:
-			var echelle: float = {"Maman": 0.9, "Papa": 0.96, "Sarah": 0.65}[nom]
-			var pnj := Perso.creer(couleur, echelle)
+			var pnj := Fabrique.creer(nom)
 			pnj.position = base
 
 			# Les PNJ restent animés par leur AnimationPlayer, mais leur
@@ -328,6 +323,7 @@ func _interagir() -> void:
 	_ligne = -1
 	if _etape == 0:
 		_objets["Chemise"].hide()  # Junior l'a enfilée
+		Fabrique.porter_haut(_junior.body, true)
 	_etape += 1
 	_dialogue.text = ""
 	_bloquer(false)

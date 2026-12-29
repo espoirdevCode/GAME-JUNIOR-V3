@@ -1,0 +1,72 @@
+# Bibliothèque d'animations unique, extraite d'Universal Animation Library et
+# partagée par tous les personnages (squelettes retargetés à l'import).
+extends RefCounted
+
+const SOURCE := "res://assets/anim/ual.glb"
+const NOM := "jeu"
+# nom dans le jeu -> [nom dans ual.glb, en boucle]
+const ALIAS := {
+	"idle": ["Idle", true], "walk": ["Walk_Formal", true], "run": ["Jog_Fwd", true],
+	"sprint": ["Sprint", true], "jump_start": ["Jump_Start", false], "jump": ["Jump", true],
+	"jump_land": ["Jump_Land", false], "talk": ["Idle_Talking", true], "fight": ["Punch_Cross", false],
+	"jab": ["Punch_Jab", false], "death": ["Death01", false], "sit": ["Sitting_Enter", false],
+	"sit_idle": ["Sitting_Idle", true], "stand": ["Sitting_Exit", false],
+	"sit_talk": ["Sitting_Talking", true], "fix": ["Fixing_Kneeling", false],
+	"pickup": ["PickUp_Table", false], "interact": ["Interact", false], "dance": ["Dance", true],
+	"crouch": ["Crouch_Idle", true], "crouch_walk": ["Crouch_Fwd", true], "roll": ["Roll", false],
+	"hit": ["Hit_Chest", false], "push": ["Push", true],
+}
+
+static var _librairie: AnimationLibrary
+
+
+static func librairie() -> AnimationLibrary:
+	if _librairie != null:
+		return _librairie
+	var modele: Node = (load(SOURCE) as PackedScene).instantiate()
+	var lecteur: AnimationPlayer = modele.find_children("*", "AnimationPlayer", true, false)[0]
+	_librairie = AnimationLibrary.new()
+	for alias: String in ALIAS:
+		var nom: String = ALIAS[alias][0]
+		if not lecteur.has_animation(nom):
+			push_warning("Animation absente : " + nom)
+			continue
+		var anim: Animation = lecteur.get_animation(nom).duplicate()
+		anim.loop_mode = Animation.LOOP_LINEAR if ALIAS[alias][1] else Animation.LOOP_NONE
+		_librairie.add_animation(alias, anim)
+	_assise_au_sol(modele.find_children("*", "Skeleton3D", true, false)[0])
+	modele.free()
+	return _librairie
+
+
+# Pose absente de la librairie : assis par terre, genoux pliés.
+static func _assise_au_sol(sq: Skeleton3D) -> void:
+	if not _librairie.has_animation("sit_idle"):
+		return
+	var anim: Animation = _librairie.get_animation("sit_idle").duplicate()
+	var rotations := {}
+	for t in anim.get_track_count():
+		var i := sq.find_bone(String(anim.track_get_path(t).get_concatenated_subnames()))
+		if i < 0:
+			continue
+		if anim.track_get_type(t) == Animation.TYPE_ROTATION_3D:
+			rotations[i] = t
+			sq.set_bone_pose_rotation(i, anim.rotation_track_interpolate(t, 0.0))
+		elif anim.track_get_type(t) == Animation.TYPE_POSITION_3D and i == sq.find_bone("Hips"):
+			var p: Vector3 = anim.position_track_interpolate(t, 0.0)
+			for k in anim.track_get_key_count(t):
+				anim.track_set_key_value(t, k, Vector3(p.x, p.y * 0.3, p.z))
+	for cote in [["Left", 0.2], ["Right", -0.2]]:
+		for partie in [["UpperLeg", "LowerLeg", Vector3(cote[1], 0.35, 0.92)], ["LowerLeg", "Foot", Vector3(0, -0.6, 0.8)]]:
+			var i := sq.find_bone(cote[0] + partie[0])
+			var enfant := sq.find_bone(cote[0] + partie[1])
+			if i < 0 or enfant < 0 or not rotations.has(i):
+				continue
+			var parent := sq.get_bone_global_pose(sq.get_bone_parent(i)).basis.get_rotation_quaternion()
+			var actuel := sq.get_bone_global_pose(i).basis.get_rotation_quaternion()
+			var direction := actuel * sq.get_bone_rest(enfant).origin.normalized()
+			var local := parent.inverse() * Quaternion(direction, (partie[2] as Vector3).normalized()) * actuel
+			sq.set_bone_pose_rotation(i, local)
+			for k in anim.track_get_key_count(rotations[i]):
+				anim.track_set_key_value(rotations[i], k, local)
+	_librairie.add_animation("ground", anim)
