@@ -3,7 +3,7 @@ extends CharacterBody3D
 const Perso = preload("res://scripts/perso.gd")
 const ACTIONS := {KEY_F: "fight", KEY_T: "talk", KEY_C: "sit", KEY_K: "death", KEY_R: "fix", KEY_G: "pickup", KEY_V: "dance", KEY_X: "roll", KEY_H: "hit", KEY_P: "push", KEY_J: "jab"}
 
-const RECUL := 0.35  # distance entre Junior et le centre de la chaise
+const RECUL := 0.6  # garde Junior hors du volume physique de la chaise
 
 @export var walk_speed: float = 1.6
 @export var run_speed: float = 4.0
