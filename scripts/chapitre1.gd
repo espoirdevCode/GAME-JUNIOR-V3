@@ -36,6 +36,7 @@ var _main: BoneAttachment3D
 var _cinema := true
 var _passer := false
 var _camera: Camera3D
+var _joystick_touch_index := -1  # -1 : libre, -2 : souris, sinon index du doigt
 
 
 func _ready() -> void:
@@ -216,8 +217,6 @@ func _aide() -> void:
 
 
 # Joystick : souris pour les tests PC, événements tactiles natifs sur mobile.
-var _joystick_touch_index := -1
-
 func _manette(calque: CanvasLayer) -> void:
 	var zone := Panel.new()
 	zone.name = "JoystickZone"
@@ -261,14 +260,14 @@ func _gerer_entree_manette(event: InputEvent, zone: Control) -> void:
 			_junior.set_touch_direction(Vector2.ZERO)
 
 	elif event is InputEventMouseMotion and _joystick_touch_index == -2:
-		if event.button_mask & MOUSE_BUTTON_MASK_LEFT:
+		if (event.button_mask & MOUSE_BUTTON_MASK_LEFT) != 0:
 			_maj_direction_manette(event.position, zone)
 
 
 func _maj_direction_manette(position_vue: Vector2, zone: Control) -> void:
-	# Conversion depuis les coordonnées du viewport vers le panneau,
-	# afin de conserver un joystick correct avec les ancres et le scaling.
-	var position_locale := zone.make_canvas_position_local(position_vue)
+	# Le signal gui_input transmet déjà la position dans les coordonnées
+	# locales du Control (souris comme événements tactiles).
+	var position_locale := position_vue
 	var centre := zone.size * 0.5
 	var rayon := minf(zone.size.x, zone.size.y) * 0.39
 	if rayon <= 0.0:
