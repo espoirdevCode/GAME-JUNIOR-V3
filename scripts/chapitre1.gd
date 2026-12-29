@@ -69,12 +69,23 @@ func _maison_interieur() -> void:
 func _chaise(place: Vector3, angle: float) -> void:
 	# Une chaise est un véritable corps physique : ses formes de collision
 	# correspondent aux éléments visibles et suivent son orientation.
-	var chaise := StaticBody3D.new()
+	var chaise := RigidBody3D.new()
 	chaise.name = "Chaise"
 	chaise.position = place
 	chaise.rotation.y = angle
+	chaise.mass = 4.0
+	chaise.gravity_scale = 1.0
+	chaise.linear_damp = 2.0
+	chaise.angular_damp = 5.0
+	chaise.axis_lock_angular_x = true
+	chaise.axis_lock_angular_z = true
+	chaise.continuous_cd = true
 	chaise.collision_layer = 1
 	chaise.collision_mask = 1
+	var materiau := PhysicsMaterial.new()
+	materiau.friction = 0.65
+	materiau.bounce = 0.0
+	chaise.physics_material_override = materiau
 	chaise.add_to_group("chaise")
 	add_child(chaise)
 
