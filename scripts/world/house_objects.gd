@@ -46,13 +46,14 @@ func _porte() -> void:
 	var taille := Vector3(1.1, 2.1, 0.08)
 	_chapitre._forme(battant, taille)
 	_chapitre._visuel(battant, Vector3.ZERO, taille, Color("4a2d18"))
-	# Dehors n'existe pas encore : fond sombre et limite invisible.
-	_chapitre._visuel(_chapitre, PORTE + Vector3(0, 1.05, -1.0), Vector3(1.8, 2.3, 0.05), Color("1c140e"))
-	_chapitre._visuel(_chapitre, PORTE + Vector3(0, -0.11, -0.55), Vector3(1.8, 0.2, 1.0), Color("1c140e"))
-	var limite := StaticBody3D.new()
-	limite.position = PORTE + Vector3(0, 1.05, -0.3)
-	_chapitre.add_child(limite)
-	_chapitre._forme(limite, Vector3(1.1, 2.1, 0.1))
+	# Au-delà du battant : la lumière de la cour et un palier. Franchir la porte
+	# ouverte mène à la parcelle (voir chapitre1.gd).
+	_chapitre._visuel(_chapitre, PORTE + Vector3(0, 1.05, -0.75), Vector3(1.8, 2.3, 0.05), Color("f7e3b5"))
+	var palier := StaticBody3D.new()
+	palier.position = PORTE + Vector3(0, -0.1, -0.45)
+	_chapitre.add_child(palier)
+	_chapitre._forme(palier, Vector3(1.4, 0.2, 0.7))
+	_chapitre._visuel(palier, Vector3.ZERO, Vector3(1.4, 0.2, 0.7), Color("9a8a70"))
 	Interactif.creer(_chapitre, PORTE + Vector3(0, 0, 0.3),
 		func() -> String: return "E : fermer la porte" if porte_ouverte else "E : ouvrir la porte",
 		func() -> void:
@@ -61,7 +62,7 @@ func _porte() -> void:
 
 
 func _commode() -> void:
-	_chapitre._bloc(COMMODE, Vector3(0.5, 0.8, 1.0), Color("6b4a32"))
+	_chapitre._interieur.meuble("dresser", COMMODE, PI / 2, Vector3(0.96, 0.88, 0.96), true)
 	tiroir = Node3D.new()
 	tiroir.position = COMMODE + Vector3(0.02, 0.6, 0)
 	_chapitre.add_child(tiroir)

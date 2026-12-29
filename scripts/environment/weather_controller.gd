@@ -8,7 +8,7 @@ const Eclairs = preload("res://scripts/environment/lightning_controller.gd")
 
 # nuages (cumulus, cirrus), brouillard, soleil, ciel, pluie (0..1), vent (m/s)
 const PROFILS := {
-	"beau": {"cumulus": 0.25, "cirrus": 0.35, "brouillard": 0.0, "soleil": 0.75, "ciel": 1.0, "pluie": 0.0, "vent": 1.0},
+	"beau": {"cumulus": 0.25, "cirrus": 0.35, "brouillard": 0.0, "soleil": 1.0, "ciel": 1.0, "pluie": 0.0, "vent": 1.0},
 	"nuageux": {"cumulus": 0.7, "cirrus": 0.8, "brouillard": 0.002, "soleil": 0.55, "ciel": 0.75, "pluie": 0.0, "vent": 3.0},
 	"pluie": {"cumulus": 0.85, "cirrus": 1.2, "brouillard": 0.015, "soleil": 0.3, "ciel": 0.55, "pluie": 0.55, "vent": 4.0},
 	"orage": {"cumulus": 1.0, "cirrus": 1.8, "brouillard": 0.025, "soleil": 0.25, "ciel": 0.5, "pluie": 1.0, "vent": 9.0},

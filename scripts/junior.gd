@@ -13,6 +13,8 @@ const RECUL := 0.3  # la pose assise recule le bassin de 0,3 m : il tombe sur le
 @export var force_poussee: float = 60.0  # newtons
 
 var touch_direction := Vector2.ZERO
+var lacet := 0.0  # orientation de la caméra autour de Junior
+var camera_libre := false  # dehors : la caméra évite les murs
 var touch_jump_requested := false
 var animator: AnimationPlayer
 var action := ""  # action en cours (combat, assis...), vide si libre
@@ -28,7 +30,7 @@ func _ready() -> void:
 	# Le masque explicite évite qu'une future configuration de couches
 	# désactive silencieusement les collisions du joueur.
 	collision_layer = 1
-	collision_mask = 1
+	collision_mask = 1 | 2  # 2 : troncs et poteaux, ignorés par la caméra
 	floor_snap_length = 0.3
 	var forme := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
@@ -192,7 +194,7 @@ func _physics_process(delta: float) -> void:
 		jouer("jump_start", 0.1)
 		animator.queue("jeu/jump")
 
-	var direction := Vector3(input.x, 0.0, input.y)
+	var direction := Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, lacet)
 	var speed := run_speed if Input.is_key_pressed(KEY_SHIFT) else walk_speed
 	if Input.is_physical_key_pressed(KEY_B):
 		speed = run_speed * 1.5
@@ -206,6 +208,7 @@ func _physics_process(delta: float) -> void:
 
 	move_and_slide()
 	_pousser_les_objets()
+	placer_camera()
 	if action == "":
 		_update_motion(Vector2(velocity.x, velocity.z).length())
 
@@ -248,3 +251,28 @@ func set_touch_direction(value: Vector2) -> void:
 
 func request_touch_jump() -> void:
 	touch_jump_requested = true
+
+
+# Caméra à la troisième personne, derrière Junior selon le lacet.
+func placer_camera() -> void:
+	var camera := get_node("Camera3D") as Camera3D
+	var voulue := global_position + Vector3(0, 2.5, 4.2).rotated(Vector3.UP, lacet)
+	if camera_libre:
+		var tete := global_position + Vector3(0, 1.5, 0)
+		var requete := PhysicsRayQueryParameters3D.create(tete, voulue, 1, [get_rid()])
+		var impact := get_world_3d().direct_space_state.intersect_ray(requete)
+		if impact:
+			voulue = (impact["position"] as Vector3).move_toward(tete, 0.25)
+	camera.global_position = voulue
+	camera.rotation = Vector3(-0.314, lacet, 0)
+
+
+# Marche scriptée (cinématiques) : sans physique, sur une ligne dégagée.
+func marcher_vers(cible: Vector3, duree: float) -> Tween:
+	var ecart := cible - global_position
+	body.rotation.y = atan2(ecart.x, ecart.z)
+	jouer("walk")
+	var tween := create_tween()
+	tween.tween_property(self, "global_position", cible, duree)
+	tween.tween_callback(jouer.bind("idle"))
+	return tween

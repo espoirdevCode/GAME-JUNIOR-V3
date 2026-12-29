@@ -1,22 +1,36 @@
 # Outils de décor communs aux chapitres.
 extends Node3D
 
-func _ciel_et_lumiere() -> void:
-	var monde := WorldEnvironment.new()
-	var e := Environment.new()
-	e.background_mode = Environment.BG_COLOR
-	e.background_color = Color("8cb8db")
-	e.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
-	e.ambient_light_color = Color("a6a6a6")
-	monde.environment = e
-	add_child(monde)
-	var soleil := DirectionalLight3D.new()
-	soleil.rotation_degrees = Vector3(-50, -30, 0)
-	soleil.shadow_enabled = true
-	# Une seule carte d'ombre sur la courte distance utile : bien moins coûteux sur mobile.
-	soleil.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-	soleil.directional_shadow_max_distance = 18.0
-	add_child(soleil)
+const Ciel3D = preload("res://addons/sky_3d/src/Sky3D.gd")
+const Meteo = preload("res://scripts/environment/weather_controller.gd")
+
+var ciel  # Sky3D : seul propriétaire du WorldEnvironment, du soleil et de la lune
+var meteo: Node3D
+
+
+func _ciel_et_lumiere(heure := 7.4) -> void:
+	ciel = Ciel3D.new()
+	add_child(ciel)
+	# Réglages économes (cible : Intel HD 620, Android).
+	ciel.sky_radiance_size = Sky.RADIANCE_SIZE_64
+	ciel.detailed_reflections = false
+	ciel.update_interval = 0.1
+	ciel.minutes_per_day = 240.0  # une heure de jeu toutes les 10 minutes
+	ciel.current_time = heure
+	ciel.tod.latitude = deg_to_rad(-4.27)  # Brazzaville
+	ciel.tod.longitude = deg_to_rad(15.27)
+	ciel.tod.utc = 1.0
+	ciel.sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
+	ciel.sun.directional_shadow_max_distance = 24.0
+	ciel.moon.shadow_enabled = false
+	# Ambiance : ciel et teinte neutre mêlés, sinon l'aube noircit les ombres.
+	ciel.sky_contribution = 0.35
+	ciel.ambient_energy = 1.0
+	ciel.tonemap_exposure = 0.85
+	ciel.environment.ambient_light_color = Color("c9c4c0")
+	meteo = Meteo.new()
+	meteo.ciel = ciel
+	add_child(meteo)
 
 
 # Un bloc solide posé sur sa base.
