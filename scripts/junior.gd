@@ -20,6 +20,11 @@ var body: Node3D
 
 
 func _ready() -> void:
+	# Junior et les obstacles du monde partagent la couche physique 1.
+	# Le masque explicite évite qu'une future configuration de couches
+	# désactive silencieusement les collisions du joueur.
+	collision_layer = 1
+	collision_mask = 1
 	floor_snap_length = 0.3
 	var forme := CollisionShape3D.new()
 	var capsule := CapsuleShape3D.new()
