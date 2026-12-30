@@ -15,3 +15,27 @@ ZQSD/flèches ou joystick : bouger. Espace : sauter. E : agir (histoire, porte, 
 `godot --headless --path . -s tools/test_chapitre1.gd`
 
 État du projet et limites : `docs/AUDIT_ET_VALIDATION.md`.
+
+## Son et orage
+
+Après le dessin de Sarah, un orage éclate et les enfants courent se mettre à l’abri.
+Les voix et bruitages de `assets/audio/` sont provisoires : voir `docs/SCRIPT_VOIX.md`.
+Un `.ogg` ou `.mp3` du même nom remplace le `.wav` (le code est dans `scripts/story/sons.gd`).
+Si une réplique change, modifier le même texte dans `chapitre1.gd` et `sons.gd`.
+
+## Personnages
+
+Les quatre membres de la famille sont des modèles Mixamo ; les voisins de la rue gardent les corps de base.
+- `F2` : bascule entre les animations Mixamo et les animations d’origine.
+- `character_config.gd` : `MODELES := "base"` rétablit les anciens personnages ; `hauteur` et `tete` règlent chacun.
+
+Habitants de la rue (anciens corps) : liste `HABITANTS` dans `chapitre1.gd`.
+Couleurs de Junior : `couleurs` dans `character_config.gd`.
+
+Animations par sexe (`sexe` dans `character_config.gd`) : hommes = Standing_Idle, Walking (2), Standard_Run ;
+femmes = Breathing_Idle, Walking (1), Jogging, Talking. Les hommes gardent la parole d’origine.
+
+## Ville
+
+`scripts/world/ville.gd` entoure la parcelle : ruelles, étals, boulevard et bâtiments. Les maisons voisines
+sont dans `exterieur.gd` (`_voisins`). La maison et la cour de Junior sont inchangées.

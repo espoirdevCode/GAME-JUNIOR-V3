@@ -42,7 +42,7 @@ func _sol_et_rue() -> void:
 	add_child(sol)
 	PhysicsFactory.ajouter_boite(sol, Vector3(80, 1.0, 80))
 	_plan(Vector3(0, -0.06, 10), Vector2(160, 160), _matiere("e3a578", "sable", 3.0))  # latérite
-	_plan(Vector3(0, 0.015, 27), Vector2(90, 6), _matiere("a8603c", "terre", 3.0))  # la rue
+	_plan(Vector3(0, 0.015, 27), Vector2(90, 6), _matiere("b4724a", "sable", 3.0))  # la rue
 	for x in [-30.0, -12.0, 14.0, 32.0]:  # poteaux électriques
 		_cylindre(Vector3(x, 3.0, 30.4), 0.12, 6.0, _matiere("5a4636"))
 		_boite(Vector3(x, 5.8, 30.4), Vector3(1.0, 0.08, 0.08), _matiere("3a2a20"))
@@ -141,21 +141,47 @@ func _bananier(place: Vector3) -> void:
 		_feuille(pivot, Vector3(0, 0.3, 0.6), Vector3(0.6, 0.03, 1.3), -0.45)
 
 
+# Les maisons des voisins : soubassement, véranda, volets, toit débordant et,
+# côté rue, un muret avec son ouverture.
 func _voisins() -> void:
 	var teintes := ["c9a06a", "8fb0b8", "d8c8a0", "b87a5a", "a8b890"]
-	var places := [Vector3(-26, 0, 36), Vector3(-13, 0, 37), Vector3(2, 0, 38), Vector3(17, 0, 36), Vector3(30, 0, 37),
+	var places := [Vector3(-26, 0, 36), Vector3(-13, 0, 37), Vector3(2, 0, 37.5), Vector3(17, 0, 36), Vector3(30, 0, 37),
 		Vector3(-27, 0, 10), Vector3(-27, 0, -10), Vector3(29, 0, 8), Vector3(29, 0, -12), Vector3(-6, 0, -28), Vector3(12, 0, -28)]
+	var socle := _matiere("8a7a68", "crepi", 2.0)
+	var bois := _matiere("4a2d18")
+	var cadre := _matiere("efe6d2")
+	var volet := _matiere("2f5d8a")
+	var poteau := _matiere("6b4a32")
 	for i in places.size():
 		var p: Vector3 = places[i]
-		_boite(p + Vector3(0, 1.4, 0), Vector3(7, 2.8, 5), _matiere(teintes[i % teintes.size()], "crepi", 2.5))
+		var face := -1.0 if p.z > 30 else 1.0  # côté de la façade
+		var mur := _matiere(teintes[i % teintes.size()], "crepi", 2.5)
+		var tole := _matiere("9aa4a8" if i % 3 else "9a5a40")
+		_boite(p + Vector3(0, 0.2, 0), Vector3(7.2, 0.4, 5.2), socle)
+		_boite(p + Vector3(0, 1.7, 0), Vector3(7, 2.6, 5), mur)
+		_solide(p + Vector3(0, 1.5, 0), Vector3(7.2, 3.0, 5.2))
 		var toit := PrismMesh.new()
-		toit.size = Vector3(5.6, 1.4, 7.6)
-		var tole := _maillage(toit, p + Vector3(0, 3.5, 0), _matiere("9aa4a8" if i % 3 else "9a5a40"))
-		tole.rotation.y = PI / 2
-		var face := -2.52 if p.z > 30 else 2.52
-		if absf(p.x) < 25:
-			_boite(p + Vector3(-1.2, 1.05, face), Vector3(1.0, 2.1, 0.05), _matiere("4a2d18"))
-			_boite(p + Vector3(1.6, 1.6, face), Vector3(1.2, 1.0, 0.05), _matiere("2f5d8a"))
+		toit.size = Vector3(6.2, 1.5, 8.0)
+		_maillage(toit, p + Vector3(0, 3.75, 0), tole).rotation.y = PI / 2
+		var z := face * 2.5
+		_boite(p + Vector3(-1.2, 1.45, z + face * 0.02), Vector3(1.15, 2.2, 0.04), cadre)
+		_boite(p + Vector3(-1.2, 1.42, z + face * 0.05), Vector3(0.95, 2.05, 0.04), bois)
+		for x in [1.4, -2.9]:
+			_boite(p + Vector3(x, 1.75, z + face * 0.02), Vector3(1.0, 0.95, 0.04), cadre)
+			_boite(p + Vector3(x, 1.75, z + face * 0.05), Vector3(0.82, 0.77, 0.03), _matiere("24303a"))
+			for cote in [-0.68, 0.68]:
+				_boite(p + Vector3(x + cote, 1.75, z + face * 0.06), Vector3(0.3, 0.95, 0.04), volet)
+		_boite(p + Vector3(0, 0.42, z + face * 0.8), Vector3(7.2, 0.08, 1.6), socle)
+		_boite(p + Vector3(0, 2.75, z + face * 0.85), Vector3(7.4, 0.08, 1.8), tole)
+		for x in [-3.4, -0.2, 3.4]:
+			_boite(p + Vector3(x, 1.55, z + face * 1.5), Vector3(0.12, 2.3, 0.12), poteau)
+		if face < 0 and absf(p.x) < 32:
+			for pan in [[-2.7, 2.2], [2.4, 2.8]]:
+				var centre := Vector3(p.x + pan[0], 0.45, 31.7)
+				_boite(centre, Vector3(pan[1], 0.9, 0.18), mur)
+				_boite(centre + Vector3(0, 0.5, 0), Vector3(pan[1] + 0.1, 0.1, 0.26), socle)
+				_solide(centre, Vector3(pan[1], 0.9, 0.18))
+		_feuillage(p + Vector3(3.2, 0.35, face * 4.3), 0.4, "3f7a32")
 
 
 func _feuille(pivot: Node3D, place: Vector3, taille: Vector3, inclinaison: float) -> void:

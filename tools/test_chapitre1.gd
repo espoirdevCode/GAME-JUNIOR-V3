@@ -244,8 +244,8 @@ func _histoire(chapitre: Node3D, junior: CharacterBody3D) -> void:
 		await _aller(chapitre, junior, chapitre.ETAPES[etape][1])
 		await _dialoguer(chapitre, etape)
 		_verifier(chapitre._etape == etape + 1, "étape : " + chapitre.ETAPES[etape][0])
-	var tenue: ShaderMaterial = junior.body.get_meta("tenue")
-	_verifier(tenue.get_shader_parameter("haut_porte") == true, "Junior porte sa chemise")
+	var fabrique = load("res://scripts/characters/character_factory.gd")
+	_verifier(fabrique.haut_porte(junior.body), "Junior porte sa chemise")
 	_verifier(chapitre._objets["Seau"].get_parent() == chapitre._main, "le seau est dans la main droite")
 
 	# Sortie par la porte, à pied.
@@ -304,7 +304,47 @@ func _histoire(chapitre: Node3D, junior: CharacterBody3D) -> void:
 	_verifier(chapitre._ligne == 0, "Sarah engage la conversation d'elle-même")
 	_verifier(chapitre._mise_en_scene.camera.current, "dialogue filmé en champ-contrechamp")
 	await _dialoguer(chapitre, 5)
-	_verifier(chapitre._etape == 6 and camera.current, "dessin reçu, caméra rendue au joueur")
+	# Après le dessin, l'orage : la scène est jouée en entier, sans « Passer ».
+	_verifier(chapitre._etape == 6 and chapitre._cinema and chapitre.meteo.meteo == "orage", "l'orage éclate")
+	var pluie_max := 0.0
+	var course := false
+	for i in 3600:
+		if not chapitre._cinema:
+			break
+		pluie_max = maxf(pluie_max, chapitre.meteo.valeurs["pluie"])
+		course = course or junior.animator.assigned_animation == "jeu/run"
+		await physics_frame
+	_verifier(not chapitre._cinema and camera.current, "dessin reçu, caméra rendue au joueur")
+	var au_salon: Node3D = chapitre._pnj["Sarah"].get_parent()
+	_verifier(au_salon.global_position.distance_to(chapitre.PLACE_TELE) < 0.1
+		and au_salon.get_node("Animation").assigned_animation == "jeu/sit_idle", "Sarah est assise au salon")
+	_verifier(chapitre.has_node("EcranTele"), "la télé est allumée")
+	_verifier(pluie_max > 0.8, "il pleut fort (%.2f)" % pluie_max)
+	_verifier(course, "les enfants courent")
+	_verifier(chapitre._exterieur.has_node("Ville"), "la ville entoure la parcelle")
+	chapitre._changer_de_zone(true)
+	junior.global_position = chapitre.DEHORS + Vector3(9.5, 0.05, 29)
+	junior.lacet = 0.0
+	junior.set_touch_direction(Vector2(0, 1))
+	for i in 900:
+		if junior.global_position.z - chapitre.DEHORS.z > 49.0:
+			break
+		await physics_frame
+	junior.set_touch_direction(Vector2.ZERO)
+	_verifier(junior.global_position.z - chapitre.DEHORS.z > 49.0 and junior.global_position.y > -0.5,
+		"Junior marche de la rue au boulevard (z = %.1f)" % (junior.global_position.z - chapitre.DEHORS.z))
+	chapitre._changer_de_zone(false)
+	junior.global_position = Vector3(-1.2, 0.02, 0.8)
+	for habitant in chapitre.HABITANTS:
+		_verifier(chapitre._exterieur.has_node(NodePath(habitant[0])), "habitant présent : " + habitant[0])
+	_verifier(not chapitre._dehors and chapitre.meteo.abri, "ils sont à l'abri dans la maison")
+	for texte: String in chapitre.Sons.VOIX:
+		if chapitre.Sons.charger("voix", chapitre.Sons.VOIX[texte]) == null:
+			_verifier(false, "voix manquante : " + chapitre.Sons.VOIX[texte])
+	for etape in chapitre.ETAPES:
+		for replique: String in etape[2]:
+			_verifier(chapitre.Sons.VOIX.has(replique), "réplique avec voix : " + replique)
+	await chapitre.sortir()
 
 	_verifier(await _marcher(junior, dehors + Vector3(1.0, 0, 18.6), 1500), "chemin libre jusqu'à Papa")
 	await _dialoguer(chapitre, 6)

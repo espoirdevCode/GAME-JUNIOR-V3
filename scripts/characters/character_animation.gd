@@ -17,10 +17,34 @@ const ALIAS := {
 	"hit": ["Hit_Chest", false], "push": ["Push", true],
 }
 
+const MIXAMO := "res://assets/Characters/Mixamo/animations.res"
+
 static var _librairie: AnimationLibrary
+static var _mixamo := {}  # style -> librairie
 
 
-static func librairie() -> AnimationLibrary:
+# "ual" : librairie d'origine. "mixamo_f" / "mixamo_h" : la même, avec les clips
+# Mixamo des femmes ou des hommes à la place de ceux qu'ils couvrent.
+static func librairie(style := "ual") -> AnimationLibrary:
+	if style != "ual":
+		if not _mixamo.has(style):
+			var resultat := AnimationLibrary.new()
+			var base := librairie()
+			for nom in base.get_animation_list():
+				resultat.add_animation(nom, base.get_animation(nom))
+			var clips: AnimationLibrary = load(MIXAMO)
+			var suffixe := "_" + style.get_slice("_", 1)
+			for clip in clips.get_animation_list():
+				var nom := String(clip)
+				if nom.ends_with("_f") or nom.ends_with("_h"):
+					if not nom.ends_with(suffixe):
+						continue
+					nom = nom.trim_suffix(suffixe)
+				if resultat.has_animation(nom):
+					resultat.remove_animation(nom)
+				resultat.add_animation(nom, clips.get_animation(clip))
+			_mixamo[style] = resultat
+		return _mixamo[style]
 	if _librairie != null:
 		return _librairie
 	var modele: Node = (load(SOURCE) as PackedScene).instantiate()
@@ -33,6 +57,10 @@ static func librairie() -> AnimationLibrary:
 			continue
 		var anim: Animation = lecteur.get_animation(nom).duplicate()
 		anim.loop_mode = Animation.LOOP_LINEAR if ALIAS[alias][1] else Animation.LOOP_NONE
+		# L'os « Root » ne bouge pas et n'existe pas sur les squelettes Mixamo.
+		for t in range(anim.get_track_count() - 1, -1, -1):
+			if String(anim.track_get_path(t)).ends_with(":Root"):
+				anim.remove_track(t)
 		_librairie.add_animation(alias, anim)
 	_assise_au_sol(modele.find_children("*", "Skeleton3D", true, false)[0])
 	modele.free()

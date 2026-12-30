@@ -42,3 +42,9 @@ Ces chiffres ne disent rien des images par seconde sur la cible.
 - Vrais modèles de vêtements et d'enfant.
 - Mesurer les 30 FPS sur HD 620 et un téléphone ; créer l'export Android.
 - Radio sans son ; aucun décor derrière la porte.
+
+## Lot porte, son et orage (29/12/2026)
+
+- `tools/test_chapitre1.gd` : 92 OK, 0 échec (Godot 4.8 Linux, headless).
+- Captures de l’orage en rendu logiciel (llvmpipe). Rien mesuré sur HD 620 ni Android.
+- Le son n’a pas été écouté (pilote audio muet).

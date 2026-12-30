@@ -41,6 +41,9 @@ func _porte() -> void:
 	porte.position = PORTE + Vector3(-0.55, 0, 0)
 	_chapitre.add_child(porte)
 	var battant := AnimatableBody3D.new()
+	# Le battant suit sa charnière (le parent) : avec la synchronisation activée,
+	# sa collision risque de rester à l'emplacement de la porte fermée.
+	battant.sync_to_physics = false
 	battant.position = Vector3(0.55, 1.05, 0)
 	porte.add_child(battant)
 	var taille := Vector3(1.1, 2.1, 0.08)

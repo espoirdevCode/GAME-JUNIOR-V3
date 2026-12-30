@@ -28,6 +28,7 @@ const SUITES := {
 
 var ciel  # nœud Sky3D, à fournir avant add_child
 var meteo := "beau"
+var abri := false  # vrai à l’intérieur : la pluie n’est pas dessinée
 var valeurs: Dictionary = PROFILS["beau"].duplicate()
 
 var _depart: Dictionary
@@ -79,6 +80,7 @@ func _process(delta: float) -> void:
 	# Brouillard natif : celui de Sky3D est invisible à l'échelle d'une cour.
 	ciel.environment.fog_light_color = Color(0.6, 0.63, 0.66) if ciel.is_day() else Color(0.05, 0.06, 0.09)
 	var camera := get_viewport().get_camera_3d()
+	_pluie.visible = _pluie.emitting and not abri
 	if camera:  # la pluie suit la caméra : peu de particules suffisent
 		_pluie.global_position = camera.global_position + Vector3(0, 6, 0) - camera.global_basis.z * 5.0
 
