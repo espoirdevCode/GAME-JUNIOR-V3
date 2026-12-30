@@ -5,6 +5,16 @@ extends Node
 const DOSSIER := "res://assets/audio/%s/%s.%s"
 # Réplique affichée -> fichier de voix.
 const VOIX := {
+	"Sarah : Junior, regarde le ciel… Il est devenu tout noir !": "orage_01",
+	"Junior : Pourtant, il faisait beau tout à l’heure.": "orage_02",
+	"Sarah : Aïe ! Tu as entendu ça ?": "orage_03",
+	"Junior : C’est l’orage ! Il arrive sur nous !": "orage_04",
+	"Maman : Junior ! Sarah ! Rentrez vite, il va pleuvoir !": "orage_05",
+	"Sarah : Ça y est, ça tombe !": "orage_06",
+	"Junior : Cours, Sarah ! À la maison !": "orage_07",
+	"Sarah : Attends-moi !": "orage_08",
+	"Maman : Regardez-moi ça, vous êtes trempés ! Venez vous sécher.": "orage_09",
+	"Junior : On a couru aussi vite qu’on a pu, maman.": "orage_10",
 	"Voisin : Bonjour Junior ! Ça va chez vous ?": "pnj_voisin",
 	"Voisine : Salue ta maman de ma part.": "pnj_voisine",
 	"Brice : Junior ! On joue au foot tout à l’heure ?": "pnj_brice",
