@@ -80,3 +80,17 @@ Le sous-titre du jeu garde « Junior ». Faire un essai avant de tout générer 
 | l4_tata_nadege_01 | Tata Nadège | Dis à ta mère que mes tomates sont arrivées ! |
 | l4_papa_michel_01 | Papa Michel | Bananes ! Les bonnes bananes !!! |
 | l4_mama_cecile_01 | Mama Cécile | Tu pars à l’école sans manger ?! |
+
+## Lot 6 — les actions
+
+| Fichier | Qui | Texte à donner à l'outil vocal |
+|---|---|---|
+| l6_junior_01 | Junior | Aïe !!! Ma tête ! |
+| l6_junior_02 | Junior | Oh ! Pardon, pardon !!! |
+| l6_junior_03 | Junior (tout bas) | Aaah… ça rafraîchit ! |
+| l6_junior_04 | Junior (tout bas) | D’abord, poser ce seau… |
+| l6_junior_05 | Junior (tout bas) | Pff… vite, on étouffe là-dedans ! |
+| l6_maman_01 | Maman | Djouniore !!! L’école d’abord, la danse après ! |
+| l6_maman_02 | Maman | Eh !!! Doucement, tu vas me renverser ! |
+| l6_papa_01 | Papa | Hé !!! On ne court pas comme ça ! |
+| l6_sarah_01 | Sarah | Aïe !!! Grand frère, mon pied ! |

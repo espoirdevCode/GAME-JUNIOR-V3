@@ -5,6 +5,15 @@ extends Node
 const DOSSIER := "res://assets/audio/%s/%s.%s"
 # Réplique affichée -> fichier de voix.
 const VOIX := {
+	"Junior : Aïe !!! Ma tête !": "l6_junior_01",
+	"Junior : Oh ! Pardon, pardon !!!": "l6_junior_02",
+	"Junior (tout bas) : Aaah… ça rafraîchit !": "l6_junior_03",
+	"Junior (tout bas) : D’abord, poser ce seau…": "l6_junior_04",
+	"Junior (tout bas) : Pff… vite, on étouffe là-dedans !": "l6_junior_05",
+	"Maman : Junior !!! L’école d’abord, la danse après !": "l6_maman_01",
+	"Maman : Eh !!! Doucement, tu vas me renverser !": "l6_maman_02",
+	"Papa : Hé !!! On ne court pas comme ça !": "l6_papa_01",
+	"Sarah : Aïe !!! Grand frère, mon pied !": "l6_sarah_01",
 	"Mama Rose : Les mangues ! Elles sont sucrées, les mangues !!!": "l4_mama_rose_01",
 	"Ya Pierre : Junior ! Pas d’argent, pas d’orange, hein !": "l4_ya_pierre_01",
 	"Tata Nadège : Dis à ta mère que mes tomates sont arrivées !": "l4_tata_nadege_01",
@@ -80,6 +89,7 @@ var _pas := AudioStreamPlayer.new()
 var _boucles := {}  # nom -> lecteur
 var _allure := ""
 var _porte_ouverte := false
+var robinet := false  # l'eau coule dans la cour
 
 
 func _ready() -> void:
@@ -143,7 +153,7 @@ func _boucle(nom: String, active: bool, volume := 0.0) -> void:
 # Ambiances, pas et porte, d'après l'état du jeu à chaque image.
 func actualiser(dehors: bool, pluie: float, radio: bool, animation: String, porte: bool) -> void:
 	_boucle("ambiance_cour_boucle", dehors and pluie < 0.2, -8.0)
-	_boucle("pluie_boucle", pluie > 0.05, linear_to_db(maxf(pluie, 0.05)) - (0.0 if dehors else 14.0))
+	_boucle("pluie_boucle", pluie > 0.05 or robinet, -8.0 if robinet else linear_to_db(maxf(pluie, 0.05)) - (0.0 if dehors else 14.0))
 	_boucle("radio_boucle", radio and not dehors, -10.0)
 	var allure := ""
 	if animation in ["jeu/walk", "seau/porter"]:

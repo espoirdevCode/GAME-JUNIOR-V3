@@ -22,6 +22,7 @@ const Choix = preload("res://scripts/story/choix.gd")
 const Dispute = preload("res://scripts/story/dispute.gd")
 const Suivi = preload("res://scripts/story/suivi.gd")
 const Quartier = preload("res://scripts/world/quartier.gd")
+const Actions = preload("res://scripts/story/actions.gd")
 const HABITANTS := Quartier.HABITANTS
 
 const DEHORS := Vector3(0, 0, 300)  # hors de portée de la caméra intérieure
@@ -120,6 +121,7 @@ var _jauges: Jauges
 var _choix: Choix
 var _dispute: Dispute
 var _suivi: Suivi
+var _actions: Actions
 
 
 func _ready() -> void:
@@ -149,6 +151,8 @@ func _ready() -> void:
 	add_child(_dispute)
 	_suivi = Suivi.new(self)
 	add_child(_suivi)
+	_actions = Actions.new(self)
+	add_child(_actions)
 	_jauges.hide()  # elles apparaissent après l'ouverture
 	_cinematique()
 
@@ -761,7 +765,9 @@ func _maj_direction_manette(position_vue: Vector2, zone: Control) -> void:
 	var rayon := minf(zone.size.x, zone.size.y) * 0.39
 	if rayon <= 0.0:
 		return
-	_junior.set_touch_direction((position_locale - centre) / rayon)
+	var poussee := (position_locale - centre) / rayon
+	_junior.set_touch_direction(poussee)
+	_junior.course_tactile = poussee.length() > 1.35  # tirer le doigt plus loin : courir
 
 
 func _texte(calque: CanvasLayer, place: Control.LayoutPreset) -> Label:
@@ -807,7 +813,7 @@ func _unhandled_key_input(event: InputEvent) -> void:
 
 
 func _interagir() -> void:
-	if _cinema or _transition or _ligne >= 0:
+	if _cinema or _transition or _ligne >= 0 or _actions.occupe:
 		return
 	if _junior.action == "sleep":
 		_junior.se_lever()
@@ -828,6 +834,8 @@ func _interagir() -> void:
 		_converser(cible, repliques)
 	elif ETAPES[_etape][3] == "laver":
 		_se_laver()
+	elif ETAPES[_etape][3] == "remplir":
+		_actions.remplir()
 	else:
 		_geste(ETAPES[_etape][1], ETAPES[_etape][3])
 		_murmurer(repliques[0])
@@ -951,18 +959,8 @@ func _geste(cible: String, geste: String) -> void:
 			await get_tree().create_timer(0.4).timeout
 			_objets["Chemise"].hide()
 			Fabrique.porter_haut(_junior.body, true)
-		"remplir":
-			_junior.play_action("fix")
-			await get_tree().create_timer(0.8).timeout
-			(_objets["Seau"].get_child(1) as Node3D).show()  # plein
-		"recevoir":
-			# Sarah donne le dessin, Papa donne le billet.
-			var cadeau := _objet(Vector3(0.22, 0.01, 0.16), Color("f5f1e3") if cible == "Sarah" else Color("6fae6a"), Vector3.ZERO)
-			_junior.play_action("interact")
-			await get_tree().create_timer(0.4).timeout
-			_prendre(cadeau)
-			await get_tree().create_timer(2.0).timeout
-			cadeau.queue_free()  # rangé dans la poche
+		"recevoir":  # Sarah donne le dessin, Papa donne le billet.
+			_actions.recevoir(cible)
 
 
 # Junior ne bouge pas pendant qu'on parle.
@@ -1025,7 +1023,7 @@ func _invite() -> String:
 		return "E : se lever"
 	if _junior.action in ["sit", "ground"]:
 		return "C : se relever"
-	if _junior.est_occupe():
+	if _junior.est_occupe() or _actions.occupe:
 		return ""
 	if _etape < ETAPES.size() and not (ETAPES[_etape][2] as Array).is_empty() and _pres_de_la_cible():
 		return ("E : parler à " + ETAPES[_etape][1]) if _pnj.has(ETAPES[_etape][1]) else "E : " + (ETAPES[_etape][0] as String).to_lower()

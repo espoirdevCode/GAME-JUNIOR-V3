@@ -1,5 +1,7 @@
 extends CharacterBody3D
 
+signal choc(obstacle: Node)  # Junior s'est cogné en courant
+
 const Fabrique = preload("res://scripts/characters/character_factory.gd")
 const ACTIONS := {KEY_F: "fight", KEY_T: "talk", KEY_C: "sit", KEY_K: "death", KEY_R: "fix", KEY_G: "pickup", KEY_V: "dance", KEY_X: "roll", KEY_H: "hit", KEY_P: "push", KEY_J: "jab"}
 
@@ -19,6 +21,8 @@ var touch_direction := Vector2.ZERO
 var lacet := 0.0  # orientation de la caméra autour de Junior
 var camera_libre := false  # dehors : la caméra évite les murs
 var touch_jump_requested := false
+var course_tactile := false  # joystick tiré à fond
+var _choc_apres := 0  # pas deux « Aïe » coup sur coup
 var animator: AnimationPlayer
 var porte_seau := false  # change la marche et l'attente
 var action := ""  # action en cours (combat, assis...), vide si libre
@@ -247,7 +251,7 @@ func _physics_process(delta: float) -> void:
 		animator.queue("jeu/jump")
 
 	var direction := Vector3(input.x, 0.0, input.y).rotated(Vector3.UP, lacet)
-	var speed := run_speed if Input.is_key_pressed(KEY_SHIFT) else walk_speed
+	var speed := run_speed if Input.is_key_pressed(KEY_SHIFT) or course_tactile else walk_speed
 	if Input.is_physical_key_pressed(KEY_B):
 		speed = run_speed * 1.5
 	if Input.is_physical_key_pressed(KEY_CTRL):
@@ -260,11 +264,30 @@ func _physics_process(delta: float) -> void:
 	if direction != Vector3.ZERO:
 		body.rotation.y = lerp_angle(body.rotation.y, atan2(direction.x, direction.z), rotation_speed * delta)
 
+	var elan := Vector3(velocity.x, 0, velocity.z)
 	move_and_slide()
 	_pousser_les_objets()
+	_se_cogner(elan)
 	placer_camera()
 	if action == "":
 		_update_motion(Vector2(velocity.x, velocity.z).length())
+
+
+# En courant droit dans un mur ou quelqu'un : Junior encaisse et s'arrête.
+func _se_cogner(elan: Vector3) -> void:
+	if action != "" or elan.length() < 3.0 or Time.get_ticks_msec() < _choc_apres:
+		return
+	for i in get_slide_collision_count():
+		var contact := get_slide_collision(i)
+		var obstacle := contact.get_collider() as Node
+		var normale := contact.get_normal()
+		if obstacle is RigidBody3D or absf(normale.y) > 0.5 or normale.dot(elan.normalized()) > -0.75:
+			continue
+		_choc_apres = Time.get_ticks_msec() + 2000
+		velocity = Vector3.ZERO
+		play_action("hit" if obstacle.name == "CollisionBody" else "hit_head")
+		choc.emit(obstacle)
+		return
 
 
 # Un CharacterBody3D ne pousse pas les corps rigides tout seul.
@@ -301,6 +324,8 @@ func _update_motion(speed: float) -> void:
 
 func set_touch_direction(value: Vector2) -> void:
 	touch_direction = value.limit_length(1.0)
+	if value == Vector2.ZERO:
+		course_tactile = false
 
 
 func request_touch_jump() -> void:

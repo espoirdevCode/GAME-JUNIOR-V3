@@ -25,20 +25,6 @@ API = "https://api.elevenlabs.io/v1"
 MODELE_VOIX = "eleven_v4"
 FORMAT = "mp3_44100_128"
 
-# Répliques de l'orage : présentes dans chapitre1.gd mais sans voix dans sons.gd.
-ORAGE = [
-    "Sarah : Junior, regarde le ciel… Il est devenu tout noir !",
-    "Junior : Pourtant, il faisait beau tout à l’heure.",
-    "Sarah : Aïe ! Tu as entendu ça ?",
-    "Junior : C’est l’orage ! Il arrive sur nous !",
-    "Maman : Junior ! Sarah ! Rentrez vite, il va pleuvoir !",
-    "Sarah : Ça y est, ça tombe !",
-    "Junior : Cours, Sarah ! À la maison !",
-    "Sarah : Attends-moi !",
-    "Maman : Regardez-moi ça, vous êtes trempés ! Venez vous sécher.",
-    "Junior : On a couru aussi vite qu’on a pu, maman.",
-]
-
 # Indications de jeu d'acteur envoyées uniquement à ElevenLabs (sans modifier sons.gd).
 ACTING_ORAGE = {
     "orage_01": "[surprised, worried] Junior, regarde le ciel… Il est devenu tout noir !",
@@ -118,8 +104,6 @@ def repliques():
     table = dict(re.findall(r'^\t"(.*?)": "(\w+)",?$', source, re.M))
     if not table:
         sys.exit("sons.gd a changé : aucune réplique trouvée.")
-    for i, texte in enumerate(ORAGE, 1):
-        table.setdefault(texte, f"orage_{i:02d}")
     lignes = []
     for texte, fichier in sorted(table.items(), key=lambda x: x[1]):
         qui, sep, dit = texte.partition(" : ")
@@ -132,20 +116,6 @@ def repliques():
         texte_final = ACTING_CHOIX.get(fichier, ACTING_ORAGE.get(fichier, texte_brut)).replace("Junior", "Djouniore")
         lignes.append((personnage, texte_final, fichier))
     return lignes
-
-
-def brancher_orage():
-    """Ajoute les répliques d'orage à la table VOIX pour que le jeu les joue."""
-    source = SONS_GD.read_text(encoding="utf-8")
-    ajouts = "".join(f'\t"{t}": "orage_{i:02d}",\n' for i, t in enumerate(ORAGE, 1)
-                     if f'"{t}"' not in source)
-    if not ajouts:
-        return
-    repere = "const VOIX := {\n"
-    if repere not in source:
-        sys.exit("sons.gd a changé : table VOIX introuvable.")
-    SONS_GD.write_text(source.replace(repere, repere + ajouts), encoding="utf-8", newline="\n")
-    print(f"sons.gd : {ajouts.count(chr(10))} répliques d'orage branchées")
 
 
 def appel(chemin, cle, corps=None):
@@ -270,8 +240,6 @@ def main():
         print(bilan)
         return
 
-    if "--bruits" not in options:
-        brancher_orage()
     if not lignes_a_faire and not bruits_a_faire:
         print("Rien à générer (ajoute --refaire pour recommencer).")
         return

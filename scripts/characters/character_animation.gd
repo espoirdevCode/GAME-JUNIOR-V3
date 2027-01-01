@@ -14,7 +14,7 @@ const ALIAS := {
 	"sit_talk": ["Sitting_Talking", true], "fix": ["Fixing_Kneeling", false],
 	"pickup": ["PickUp_Table", false], "interact": ["Interact", false], "dance": ["Dance", true],
 	"crouch": ["Crouch_Idle", true], "crouch_walk": ["Crouch_Fwd", true], "roll": ["Roll", false],
-	"hit": ["Hit_Chest", false], "push": ["Push", true],
+	"hit": ["Hit_Chest", false], "hit_head": ["Hit_Head", false], "push": ["Push", true],
 }
 
 const MIXAMO := "res://assets/Characters/Mixamo/animations.res"

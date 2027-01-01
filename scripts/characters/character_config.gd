@@ -18,6 +18,9 @@ const MIXAMO := {
 	"Maman": {"sexe": "f", "modele": "Ch26", "hauteur": 1.66, "tete": 1.0},
 	"Papa": {"sexe": "h", "modele": "Ch01", "hauteur": 1.76, "tete": 1.0},
 	"Sarah": {"sexe": "f", "modele": "Ch02", "hauteur": 1.12, "tete": 1.25},
+	# Chapitre 2 : Kevin, le garçon populaire. Grâce, l'amie de Sarah (pas encore placée).
+	"Kevin": {"sexe": "h", "modele": "Remy", "hauteur": 1.72, "tete": 1.0},
+	"Grâce": {"sexe": "f", "modele": "Ch46", "hauteur": 1.15, "tete": 1.0},
 }
 
 const PERSONNAGES := {

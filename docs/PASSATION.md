@@ -21,6 +21,10 @@
 - Lot 5 : brume à l'horizon (`environment/weather_controller.gd`, valeur « vue » par météo) ;
   végétation CC0 de flo-bit (`world/vegetation.gd`, `assets/environment/vegetation/`).
 
+- Lot 6 : eau du robinet (`world/eau.gd`) ; actions (`story/actions.gd`) : seau posé sous le
+  robinet, se laver les mains, toilettes, danser près de la radio, « Aïe » en courant, dessin et
+  billet tendus ; courir au joystick (tirer le doigt plus loin).
+
 ## Pas encore vérifié
 - Android et HD 620 : la fluidité surtout (environ 400 000 triangles dans la cour).
   Si ça rame : baisser les distances dans `vegetation.gd` (FAMILLES) et `quartier.gd` (PORTEE).
@@ -30,7 +34,9 @@
 
 ### Ensuite
 1. **Prochaine étape** : essais sur les deux appareils, retours sur les lots 3 à 5, réglages de fluidité.
-2. Fin du chapitre 1 : voix enregistrées et écoutées.
+2. Fin du chapitre 1 : voix enregistrées et écoutées (les répliques l1, l3, l4 et l6 n'ont
+   pas encore de fichier).
+   Manger et boire : il manque les animations (Mixamo « Eating » et « Drinking », Without Skin).
 3. Chapitre 2 (l'école, Kevin et son groupe). Valider l'histoire avec l'auteur avant de coder.
    Les jauges devront passer d'un chapitre à l'autre (aujourd'hui elles repartent à zéro).
 4. Plus tard : vêtements définitifs, animations de bagarre, environnements complets.

@@ -4,6 +4,7 @@ extends Node3D
 
 const PhysicsFactory = preload("res://scripts/physics/physics_factory.gd")
 const Vegetation = preload("res://scripts/world/vegetation.gd")
+const Eau = preload("res://scripts/world/eau.gd")
 const MAISONS := [Vector3(-26, 0, 36), Vector3(-13, 0, 37), Vector3(2, 0, 37.5), Vector3(17, 0, 36), Vector3(30, 0, 37),
 	Vector3(-27, 0, 10), Vector3(-27, 0, -10), Vector3(29, 0, 8), Vector3(29, 0, -12), Vector3(-6, 0, -28), Vector3(12, 0, -28)]
 const MAISON := "res://assets/environment/maison/maison.scn"
@@ -16,6 +17,7 @@ const DOUCHE := Vector3(-8.2, 0, 12.0)  # devant la porte de la douche
 var _porte_douche: Node3D
 var _porte_toilettes: Node3D
 var vegetation: Vegetation
+var eau_robinet: Eau
 
 var _matieres := {}
 
@@ -85,6 +87,9 @@ func _cour() -> void:
 	_boite(ROBINET + Vector3(-0.22, 0.82, 0), Vector3(0.3, 0.05, 0.05), _matiere("8a8f96"))
 	_boite(ROBINET + Vector3(0, 0.02, 0), Vector3(1.0, 0.05, 0.8), _matiere("9a948a", "crepi", 1.0))
 	_solide(ROBINET + Vector3(-0.45, 0.5, 0), Vector3(0.22, 1.0, 0.22), 2)
+	eau_robinet = Eau.new(0.75)
+	eau_robinet.position = ROBINET + Vector3(-0.09, 0.8, 0)
+	add_child(eau_robinet)
 	# Corde à linge.
 	for z in [3.0, 8.0]:
 		_cylindre(Vector3(-11, 0.95, z), 0.05, 1.9, _matiere("5a4636"))

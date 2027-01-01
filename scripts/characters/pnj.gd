@@ -12,6 +12,7 @@ var junior: Node3D
 var trajet: Array[Vector3] = []  # vide : le personnage reste sur place
 var vitesse := 0.85
 var en_dialogue := false
+var geste := ""  # un geste ponctuel (tendre un objet), prioritaire
 var activite := "idle"  # ce qu'il fait quand il reste sur place
 var assis := false  # reste assis, sans se tourner
 var econome := false  # figer l'animation quand on ne le voit pas
@@ -46,7 +47,7 @@ func _physics_process(delta: float) -> void:
 		_proche = false
 	if (_proche or en_dialogue) and not assis:
 		_tourner(atan2(ecart.x, ecart.z), delta)
-		_animer("talk" if en_dialogue else "idle")
+		_animer(geste if geste != "" else ("talk" if en_dialogue else "idle"))
 		return
 	if trajet.is_empty():
 		if not assis:

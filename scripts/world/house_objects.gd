@@ -17,7 +17,6 @@ var tiroir: Node3D
 var gobelet: Node3D
 var porte_ouverte := false
 var chambre_ouverte := false
-var toilettes_ouvertes := false
 var tiroir_ouvert := false
 var radio_allumee := false
 var porte_le_gobelet := false
@@ -102,10 +101,8 @@ func _porte_interieure(place: Vector3) -> Node3D:
 
 func _toilettes() -> void:
 	Interactif.creer(_chapitre, _chapitre.DEHORS + _chapitre.Exterieur.DOUCHE + Vector3(-1.7, 0, 0),
-		func() -> String: return "E : fermer les toilettes" if toilettes_ouvertes else "E : ouvrir les toilettes",
-		func() -> void:
-			toilettes_ouvertes = not toilettes_ouvertes
-			_chapitre._exterieur.ouvrir_toilettes(toilettes_ouvertes))
+		func() -> String: return "E : aller aux toilettes",
+		func() -> void: _chapitre._actions.toilettes())
 
 
 func _commode() -> void:
@@ -134,10 +131,18 @@ func _radio() -> void:
 	_note.hide()
 	_chapitre.add_child(_note)
 	Interactif.creer(_chapitre, RADIO,
-		func() -> String: return "E : éteindre la radio" if radio_allumee else "E : allumer la radio",
+		func() -> String:
+			if not radio_allumee:
+				return "E : allumer la radio"
+			return "E : éteindre la radio" if _chapitre._junior.action == "dance" else "E : danser",
 		func() -> void:
+			if radio_allumee and _chapitre._junior.action != "dance":
+				_chapitre._actions.danser()
+				return
 			radio_allumee = not radio_allumee
-			_note.visible = radio_allumee)
+			_note.visible = radio_allumee
+			if not radio_allumee and _chapitre._junior.action == "dance":
+				_chapitre._junior.action = "")
 
 
 func _gobelet() -> void:

@@ -245,7 +245,7 @@ func _placer(junior: CharacterBody3D, place: Vector3) -> void:
 
 func _objets(chapitre: Node3D, junior: CharacterBody3D) -> void:
 	var maison: RefCounted = chapitre._maison
-	for cas in [["porte", Vector3(-3.8, 0.02, -3.1), "porte_ouverte"], ["tiroir", Vector3(-4.3, 0.02, -0.8), "tiroir_ouvert"], ["radio", Vector3(0.6, 0.02, 0.3), "radio_allumee"]]:
+	for cas in [["porte", Vector3(-3.8, 0.02, -3.1), "porte_ouverte"], ["tiroir", Vector3(-4.3, 0.02, -0.8), "tiroir_ouvert"]]:
 		await _placer(junior, cas[1])
 		chapitre._interagir()
 		await _images(60)
@@ -253,6 +253,17 @@ func _objets(chapitre: Node3D, junior: CharacterBody3D) -> void:
 		chapitre._interagir()
 		await _images(60)
 		_verifier(maison.get(cas[2]) == false, cas[0] + " : refermé ou éteint")
+
+	await _placer(junior, Vector3(0.6, 0.02, 0.3))
+	chapitre._interagir()
+	_verifier(maison.radio_allumee, "radio : allumée")
+	chapitre._interagir()
+	await _images(30)
+	_verifier(junior.action == "dance", "Junior danse")
+	chapitre._interagir()
+	_verifier(not maison.radio_allumee and junior.action == "", "radio éteinte, la danse s'arrête")
+
+	await _actions(chapitre, junior)
 
 	await _placer(junior, Vector3(-0.2, 0.02, 0.3))
 	chapitre._interagir()
@@ -290,6 +301,37 @@ func _objets(chapitre: Node3D, junior: CharacterBody3D) -> void:
 	var axe := chaise.global_basis.x
 	await _pousser(junior, avant + axe * 0.8 + Vector3(0, 0.02, 0), Vector2(-axe.x, -axe.z), 150)
 	_verifier(chaise.global_position.distance_to(avant) > 0.1, "la chaise se pousse (%.2f m)" % chaise.global_position.distance_to(avant))
+
+
+func _actions(chapitre: Node3D, junior: CharacterBody3D) -> void:
+	# Courir dans un mur : « Aïe ».
+	var chocs: Array = []
+	junior.choc.connect(func(o: Node) -> void: chocs.append(o))
+	junior.course_tactile = true
+	await _placer(junior, Vector3(-3.0, 0.05, 1.0))
+	junior.course_tactile = true
+	junior.set_touch_direction(Vector2.LEFT)
+	await _images(80)
+	junior.set_touch_direction(Vector2.ZERO)
+	_verifier(chocs.size() == 1, "courir dans un mur : Junior se cogne (%d)" % chocs.size())
+	await create_timer(2.5).timeout
+	await _pousser(junior, Vector3(-4, 0.05, 1), Vector2.LEFT, 90)
+	_verifier(chocs.size() == 1, "marcher dans un mur : rien")
+
+	chapitre._changer_de_zone(true)
+	await _placer(junior, chapitre.DEHORS + chapitre.Exterieur.ROBINET + Vector3(0.8, 0.05, 0.3))
+	chapitre._interagir()
+	await create_timer(1.3).timeout
+	_verifier(chapitre._exterieur.eau_robinet.coule, "se laver les mains : l'eau coule")
+	await create_timer(2.5).timeout
+	_verifier(not chapitre._actions.occupe and junior.is_physics_processing(), "Junior repart après s'être lavé les mains")
+	var porte: Vector3 = chapitre.DEHORS + chapitre.Exterieur.DOUCHE + Vector3(-1.7, 0.05, -0.4)
+	await _placer(junior, porte)
+	chapitre._interagir()
+	_verifier(chapitre._cinema, "toilettes : la scène démarre")
+	await create_timer(9.0).timeout
+	_verifier(not chapitre._cinema and junior.global_position.distance_to(porte) < 0.6, "Junior ressort des toilettes")
+	chapitre._changer_de_zone(false)
 
 
 func _doigt(index: int, place: Vector2, appuye: bool) -> void:
@@ -406,7 +448,10 @@ func _histoire(chapitre: Node3D, junior: CharacterBody3D) -> void:
 	_verifier(junior.animator.assigned_animation == "seau/porter_idle", "attente de porteur à l'arrêt")
 	_verifier(await _marcher(junior, dehors + chapitre.Exterieur.ROBINET + Vector3(0.7, 0, 0.6)), "chemin libre jusqu'au robinet")
 	chapitre._interagir()
-	await create_timer(1.5).timeout
+	await create_timer(2.2).timeout
+	_verifier(chapitre._exterieur.eau_robinet.coule, "l'eau coule du robinet")
+	await create_timer(3.0).timeout
+	_verifier(not chapitre._exterieur.eau_robinet.coule and junior.porte_seau and junior.is_physics_processing(), "robinet fermé, seau repris")
 	_verifier(chapitre._etape == 3 and chapitre._objets["Seau"].get_child(1).visible, "le seau est rempli")
 	_verifier(await _marcher(junior, dehors + chapitre.Exterieur.DOUCHE + Vector3(0.2, 0, -0.5), 1500), "chemin libre jusqu'à la douche")
 	chapitre._interagir()
