@@ -94,3 +94,52 @@ Le sous-titre du jeu garde « Junior ». Faire un essai avant de tout générer 
 | l6_maman_02 | Maman | Eh !!! Doucement, tu vas me renverser ! |
 | l6_papa_01 | Papa | Hé !!! On ne court pas comme ça ! |
 | l6_sarah_01 | Sarah | Aïe !!! Grand frère, mon pied ! |
+
+## Lot 8 — chapitre 2
+
+| Fichier | Qui | Texte à donner à l'outil vocal |
+|---|---|---|
+| l8_eleve_01 | Élève | Bébé à sa maman !!! |
+| l8_eleve_02 | Élève | Tiens, l’intello est tout seul ! |
+| l8_junior_01 | Junior | Aïe !!! |
+| l8_junior_02 | Junior (tout bas) | L’argent du taxi… je le garde. On ne sait jamais ! |
+| l8_patrick_01 | Patrick | Rendez-le-moi !!! C’est mon cartable ! |
+| l8_kevin_01 | Kevin | Saute, petit ! Saute !!! |
+| l8_junior_03 | Junior (tout bas) | Si je bouge, ils vont tous me regarder… |
+| l8_junior_04 | Junior (tout bas) | Qu’est-ce que je fais ? |
+| l8_junior_05 | Junior | Rendez-lui son cartable !!! |
+| l8_kevin_02 | Kevin | Oh !!! Voilà le défenseur ! Tiens, prends-le, ton truc. |
+| l8_patrick_02 | Patrick | Merci… Tu es dans quelle classe ? |
+| l8_junior_06 | Junior | Pas la tienne. Et fais attention à toi ! |
+| l8_junior_07 | Junior (tout bas) | Je ne le connais même pas… |
+| l8_kevin_03 | Kevin | Toi, au moins, tu sais te taire. C’est bien ! |
+| l8_patrick_03 | Patrick | C’est pas drôle !!! Rendez-le ! |
+| l8_eleve_03 | Élève | La cloche !!! En classe ! |
+| l8_ngoma_01 | M. Ngoma | Asseyez-vous !!! Aujourd’hui, interrogation orale. |
+| l8_ngoma_02 | M. Ngoma | Djouniore ! Tu commences. |
+| l8_ngoma_03 | M. Ngoma | La tension électrique, on la mesure en quoi ? |
+| l8_ngoma_04 | M. Ngoma | Douze fois douze ? |
+| l8_ngoma_05 | M. Ngoma | Quel fleuve sépare Brazzaville de Kinshasa ? |
+| l8_ngoma_06 | M. Ngoma | Très bien ! |
+| l8_ngoma_07 | M. Ngoma | Non !!! Révise tes leçons ! |
+| l8_ngoma_08 | M. Ngoma | La meilleure note, encore une fois ! |
+| l8_ngoma_09 | M. Ngoma | Tu peux faire mieux, Djouniore. |
+| l8_kevin_04 | Kevin | Oh !!! Le chouchou du professeur ! |
+| l8_junior_08 | Junior (tout bas) | Tais-toi, tais-toi, tais-toi… |
+| l8_kevin_05 | Kevin | Eh, l’intello ! Tu sais faire autre chose que lire ? |
+| l8_junior_09 | Junior | Je sais faire plein de choses ! |
+| l8_kevin_06 | Kevin | Alors viens au terrain après les cours. Sauf si Maman t’attend !!! |
+| l8_junior_10 | Junior (tout bas) | J’ai des leçons ce soir… |
+| l8_junior_11 | Junior | Non merci. J’ai des leçons à réviser. |
+| l8_kevin_07 | Kevin | Des leçons !!! Vous entendez ça ? |
+| l8_junior_12 | Junior | Tes bêtises ne m’intéressent pas ! |
+| l8_kevin_08 | Kevin | Tu te crois mieux que nous ?! Tu vas le regretter ! |
+| l8_junior_13 | Junior (tout bas) | Qu’ils rigolent… Je m’en fiche. |
+| l8_kevin_09 | Kevin | Passe !!! Passe le ballon ! |
+| l8_eleve_04 | Élève | Buuut !!! Kevin, tu es le meilleur ! |
+| l8_junior_14 | Junior (tout bas) | Ils rigolent bien, quand même… |
+| l8_junior_15 | Junior (tout bas) | Juste regarder, ce n’est rien… |
+| l8_junior_16 | Junior (tout bas) | Non. Je rentre. |
+| l8_junior_17 | Junior (tout bas) | Une minute… Puis une autre… |
+| l8_junior_18 | Junior (tout bas) | Il fait déjà noir ?! Maman va me tuer !!! |
+| l8_junior_19 | Junior (tout bas) | Et si j’avais dit oui ?… |

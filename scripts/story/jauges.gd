@@ -3,6 +3,8 @@ extends CanvasLayer
 
 const DEPART := 50
 
+static var report: Array = []  # [famille, réputation] à la fin du chapitre précédent
+
 var famille := DEPART
 var reputation := DEPART
 
@@ -46,6 +48,13 @@ func _texte(contenu: String) -> Label:
 	label.add_theme_color_override("font_outline_color", Color.BLACK)
 	label.add_theme_constant_override("outline_size", 6)
 	return label
+
+
+# Reprend les jauges du chapitre précédent, s'il a été joué.
+func reprendre() -> void:
+	if report.size() == 2:
+		changer(report[0] - famille, report[1] - reputation)
+		_effet.text = ""
 
 
 func changer(effet_famille: int, effet_reputation: int) -> void:

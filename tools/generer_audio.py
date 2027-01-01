@@ -70,6 +70,8 @@ PROFILS = {
     "Mama Rose": ("female", "old"), "Ya Pierre": ("male", "middle"),
     "Tata Nadège": ("female", "middle"), "Papa Michel": ("male", "old"),
     "Mama Cécile": ("female", "middle"),
+    "Kevin": ("male", "young"), "Patrick": ("male", "young"),
+    "M. Ngoma": ("male", "middle"), "Élève": ("male", "young"),
 }
 
 # nom du fichier : (description en anglais, durée en secondes, boucle)

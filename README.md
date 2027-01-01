@@ -14,6 +14,7 @@ Maj (PC) ou joystick tiré loin (téléphone) : courir.
 
 ## Tests
 `godot --headless --path . -s tools/test_chapitre1.gd`
+`godot --headless --path . -s tools/test_chapitre2.gd`
 
 État du projet et limites : `docs/AUDIT_ET_VALIDATION.md`.
 

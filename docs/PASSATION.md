@@ -37,7 +37,8 @@
 2. Fin du chapitre 1 : voix enregistrées et écoutées (les répliques l1, l3, l4 et l6 n'ont
    pas encore de fichier).
    Manger et boire : il manque les animations (Mixamo « Eating » et « Drinking », Without Skin).
-3. Chapitre 2 (l'école, Kevin et son groupe). Valider l'histoire avec l'auteur avant de coder.
+3. Chapitre 2 : la journée au lycée est codée (lot 8, voir `CHAPITRE_2.md`, test `tools/test_chapitre2.gd`).
+   Reste le retour à la maison, les voix et le modèle de Patrick. Junior et Patrick ne sont pas amis pour l'instant.
    Les jauges devront passer d'un chapitre à l'autre (aujourd'hui elles repartent à zéro).
 4. Plus tard : vêtements définitifs, animations de bagarre, environnements complets.
 

@@ -1,55 +1,26 @@
-# Chapitre 2 — « La place » (proposition à valider, rien n'est encore codé)
+# Chapitre 2 — « La place »
 
-Message : Junior veut être vu. Il commence à payer pour ça.
-École (nom inventé, à changer si tu veux) : **Lycée des Manguiers**.
-Personnages : Junior, Kevin (17 ans), Patrick (14 ans, petit, grand cartable), M. Ngoma (professeur), Maman, Sarah.
-Les jauges Famille et Réputation continuent depuis le chapitre 1.
+Codé au lot 8 : `scenes/chapitre2.tscn`. Message : Junior veut être vu, et être invisible commence à faire mal.
 
-## Scène 1 — La route
-Junior marche jusqu'au portail de l'école (le taxi viendra plus tard). Les voisins saluent.
-- Junior (tout bas) : L'argent du taxi… je le garde. On ne sait jamais !
+École : **Lycée Technique Thomas Sankara**.
 
-## Scène 2 — La cour, avant la cloche
-Des garçons prennent le cartable de Patrick. Kevin regarde en riant.
-- Patrick : Rendez-le-moi !!! C'est mon cartable !
-- Junior (tout bas) : Si je bouge, ils vont tous me regarder…
+## Décisions de l'auteur
+- Junior et Patrick ne sont **pas amis** pour l'instant. Ils ne sont pas dans la même classe.
+- Junior **résiste** à Kevin, puis regrette peu à peu de l'avoir repoussé.
+- Patrick meurt pendant le **grand combat final** de Junior, pas avant.
+- Les classes ont des **tables-bancs**.
 
-**Choix 1**
-- « Rendez-lui ça ! » → Famille +5, Réputation -10. Patrick devient son ami.
-- « Laisse, ce n'est pas mon affaire. » → Réputation +5. Patrick baisse la tête.
+## Déroulé
+1. Arrivée à pied (taxis verts à toit blanc). Junior garde l'argent du taxi.
+2. La cour : la bande de Kevin prend le cartable de Patrick. Choix : le défendre ou non.
+3. La classe : table-banc, trois questions de M. Ngoma, Kevin se moque.
+4. La récréation : Kevin l'invite. Junior refuse toujours ; le choix porte sur la manière.
+5. La sortie : le match au terrain. Rentrer, ou regarder « une minute ».
+6. « Et si j'avais dit oui ?… » Fin du chapitre.
 
-## Scène 3 — La classe
-- M. Ngoma : Junior ! La meilleure note, encore une fois !
-- Kevin (tout bas) : Oh, le chouchou !!!
-- Junior (tout bas) : Tais-toi, tais-toi, tais-toi…
+Les jauges du chapitre 1 continuent quand on passe par le bouton « Chapitre 2 ».
 
-Petit jeu : répondre à trois questions du professeur.
-
-## Scène 4 — La récréation
-- Kevin : Eh, l'intello ! Tu sais faire autre chose que lire ?
-- Junior : Je sais faire plein de choses !
-- Kevin : Alors prouve-le. Après les cours, au terrain. Sauf si Maman t'attend !!!
-
-**Choix 2**
-- « Je viens ! » → Réputation +15, Famille -5.
-- « Non, je rentre. » → Famille +10, Réputation -10. Kevin : « Bébé à sa maman !!! »
-
-## Scène 5 — Le terrain (si Junior y va)
-Foot avec le groupe. La nuit tombe. Kevin lui prête sa chemise : Junior se sent « grand ».
-
-## Scène 6 — Le retour
-- Maman : C'est à cette heure-ci que tu rentres ?!!! Tu étais où ?
-**Choix 3**
-- Dire la vérité → Famille +5. Maman gronde, puis lui garde à manger.
-- Mentir : « J'étais à la bibliothèque ! » → Réputation +5. Sarah l'a vu au terrain.
-  - Sarah (à voix basse) : Tu as menti à Maman…
-
-## Fin du chapitre
-Junior seul dans la chambre.
-- Junior (tout bas) : Aujourd'hui, ils ont tous su mon nom.
-
-## Questions pour toi
-1. Le nom de l'école te plaît ?
-2. Junior doit-il pouvoir refuser Kevin jusqu'au bout, ou finit-il toujours par le suivre
-   (plus tard, plus difficilement) pour que l'histoire arrive au « jour fatal » ?
-3. Patrick meurt au chapitre 3 (ton carnet de route). L'amitié du choix 1 est-elle voulue ?
+## Reste à faire
+- Le retour à la maison (Maman, Sarah) après la sortie.
+- Un vrai modèle de garçon pour Patrick, avec son grand cartable.
+- Les voix (`python tools/generer_audio.py`, lignes `l8_*`).

@@ -640,6 +640,13 @@ func _final() -> void:
 	rejouer.pressed.connect(func() -> void: get_tree().reload_current_scene())
 	_objectif.get_parent().add_child(rejouer)
 	rejouer.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 100)
+	Jauges.report = [_jauges.famille, _jauges.reputation]
+	var suivant := BoutonTactile.new()
+	suivant.text = "Chapitre 2 ▶"
+	suivant.custom_minimum_size = Vector2(240, 64)
+	suivant.pressed.connect(func() -> void: get_tree().change_scene_to_file("res://scenes/chapitre2.tscn"))
+	_objectif.get_parent().add_child(suivant)
+	suivant.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 180)
 	_mise_en_scene._bouton.hide()
 
 

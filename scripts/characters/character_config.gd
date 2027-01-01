@@ -18,9 +18,9 @@ const MIXAMO := {
 	"Maman": {"sexe": "f", "modele": "Ch26", "hauteur": 1.66, "tete": 1.0},
 	"Papa": {"sexe": "h", "modele": "Ch01", "hauteur": 1.76, "tete": 1.0},
 	"Sarah": {"sexe": "f", "modele": "Ch02", "hauteur": 1.12, "tete": 1.25},
-	# Chapitre 2 : Kevin, le garçon populaire. Grâce, l'amie de Sarah (pas encore placée).
-	"Kevin": {"sexe": "h", "modele": "Remy", "hauteur": 1.72, "tete": 1.0},
-	"Grâce": {"sexe": "f", "modele": "Ch46", "hauteur": 1.15, "tete": 1.0},
+	# Chapitre 2 : Kevin, en tenue du lycée.
+	"Kevin": {"sexe": "h", "modele": "Remy", "hauteur": 1.74, "tete": 1.0,
+		"couleurs": {"Tops": Color("f4f4f0"), "Bottoms": Color("25314f")}},
 }
 
 const PERSONNAGES := {
@@ -36,6 +36,16 @@ const PERSONNAGES := {
 	"Sarah": {"corps": CORPS_HOMME, "taille": 0.63, "carrure": 0.85, "tete": 1.28, "relief": 0.0, "minceur": 1.0, "volume": 0.012,
 		"ampleur": 0.022, "cheveux": ["Hair_Buns"],
 		"haut": Color("d6548a"), "bas": Color("7a4a8c"), "chaussures": Color("f0e6d2")},
+	# Le lycée.
+	"Eleve": {"corps": CORPS_HOMME, "taille": 0.9, "carrure": 0.9, "tete": 1.05, "relief": 0.05, "minceur": 0.9,
+		"ampleur": 0.014, "cheveux": ["Hair_Buzzed"],
+		"haut": Color("f4f4f0"), "bas": Color("25314f"), "chaussures": Color("1f1a17")},
+	"Patrick": {"corps": CORPS_HOMME, "taille": 0.76, "carrure": 0.9, "tete": 1.18, "relief": 0.05, "minceur": 0.9,
+		"ampleur": 0.014, "cheveux": ["Hair_Buzzed"],
+		"haut": Color("f4f4f0"), "bas": Color("25314f"), "chaussures": Color("1f1a17")},
+	"Professeur": {"corps": CORPS_HOMME, "taille": 0.99, "carrure": 0.9, "tete": 1.0, "relief": 0.05, "minceur": 0.9,
+		"ampleur": 0.014, "cheveux": ["Hair_Buzzed"],
+		"haut": Color("c9d8ea"), "bas": Color("25314f"), "chaussures": Color("1f1a17")},
 	# Passants de la rue, toujours avec les corps de base.
 	"Voisin": {"corps": CORPS_HOMME, "taille": 0.95, "carrure": 0.95, "tete": 1.0, "relief": 0.15, "minceur": 0.6,
 		"ampleur": 0.012, "cheveux": ["Hair_Buzzed"],
