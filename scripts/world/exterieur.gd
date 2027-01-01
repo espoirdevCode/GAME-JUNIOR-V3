@@ -8,6 +8,10 @@ const TEXTURE := "res://assets/environment/maison/textures/%s.jpg"
 
 const ROBINET := Vector3(-5.0, 0, 6.0)
 const RUE_Z := 25.0
+const DOUCHE := Vector3(-8.2, 0, 12.0)  # devant la porte de la douche
+
+var _porte_douche: Node3D
+var _porte_toilettes: Node3D
 
 var _matieres := {}
 
@@ -18,6 +22,7 @@ func _ready() -> void:
 	_sol_et_rue()
 	_cloture()
 	_cour()
+	_sanitaires()
 	_vegetation()
 	_voisins()
 
@@ -92,6 +97,55 @@ func _cour() -> void:
 	_cylindre(Vector3(9, 0.2, 3), 0.28, 0.4, _matiere("3b3b3b"))
 	_cylindre(Vector3(9, 0.55, 3), 0.34, 0.3, _matiere("8a8f96"))
 	_solide(Vector3(9, 0.35, 3), Vector3(0.7, 0.7, 0.7))
+
+
+# Petit bâtiment à toit plat : deux pièces carrées jumelles, portes côte à côte.
+# Douche à gauche (x -8,2), toilettes à droite ; murs blanc gris, carreaux bleus.
+func _sanitaires() -> void:
+	var mur := _matiere("d8d9d6", "crepi", 2.0)
+	var porte := _matiere("5c7486")
+	var carreau := _matiere("3f78b5")
+	var joint := _matiere("a9c6e3")
+	var avant := DOUCHE.z + 0.6  # façade, tournée vers la maison
+	var centre := DOUCHE.x - 0.85
+	_boite(Vector3(centre, 2.46, avant + 0.85), Vector3(3.7, 0.14, 2.0), mur)  # toit plat
+	_boite(Vector3(centre, 1.2, avant + 1.7), Vector3(3.5, 2.4, 0.12), mur)
+	for x in [-1.7, 0.0, 1.7]:
+		_boite(Vector3(centre + x, 1.2, avant + 0.85), Vector3(0.12, 2.4, 1.7), mur)
+	for x in [DOUCHE.x, DOUCHE.x - 1.7]:
+		_boite(Vector3(x, 0.03, avant + 0.85), Vector3(1.58, 0.05, 1.58), carreau)
+		_boite(Vector3(x, 0.75, avant + 1.62), Vector3(1.58, 1.4, 0.03), carreau)
+		for cote in [-0.77, 0.77]:
+			_boite(Vector3(x + cote, 0.75, avant + 0.85), Vector3(0.03, 1.4, 1.58), carreau)
+		for i in range(-2, 3):  # joints des carreaux
+			_boite(Vector3(x + i * 0.32, 0.058, avant + 0.85), Vector3(0.015, 0.004, 1.58), joint)
+			_boite(Vector3(x, 0.058, avant + 0.85 + i * 0.32), Vector3(1.58, 0.004, 0.015), joint)
+		for cote in [-0.65, 0.65]:  # façade de part et d'autre de la porte
+			_boite(Vector3(x + cote, 1.2, avant), Vector3(0.4, 2.4, 0.12), mur)
+		_boite(Vector3(x, 2.22, avant), Vector3(0.9, 0.36, 0.12), mur)
+		var charniere := Node3D.new()
+		charniere.position = Vector3(x - 0.45, 0, avant)
+		add_child(charniere)
+		var battant := MeshInstance3D.new()
+		var boite := BoxMesh.new()
+		boite.size = Vector3(0.9, 2.0, 0.06)
+		battant.mesh = boite
+		battant.material_override = porte
+		battant.position = Vector3(0.45, 1.02, 0)
+		charniere.add_child(battant)
+		if x == DOUCHE.x:
+			_porte_douche = charniere
+		else:
+			_porte_toilettes = charniere
+	_solide(Vector3(centre, 1.25, avant + 0.85), Vector3(3.55, 2.5, 1.8))
+
+
+func ouvrir_douche(ouverte: bool) -> void:
+	create_tween().tween_property(_porte_douche, "rotation:y", 1.7 if ouverte else 0.0, 0.5)
+
+
+func ouvrir_toilettes(ouverte: bool) -> void:
+	create_tween().tween_property(_porte_toilettes, "rotation:y", 1.7 if ouverte else 0.0, 0.5)
 
 
 func _vegetation() -> void:

@@ -7,6 +7,8 @@ const CHEVET := "res://assets/environment/chambre/bed_table.fbx"
 const TEXTURE := "res://assets/environment/maison/textures/%s.jpg"
 
 var _c: Node3D  # le chapitre
+var _meubles_parents: Array[Node3D] = []
+var _cloison: Node3D  # entre les deux chambres, abaissée quand elle cache Junior
 
 
 func _init(chapitre: Node3D) -> void:
@@ -15,7 +17,8 @@ func _init(chapitre: Node3D) -> void:
 
 func construire() -> void:
 	_murs()
-	_chambre()
+	_chambre_enfants()
+	_chambre_parents()
 	_cuisine()
 	_salon()
 	var lampe := OmniLight3D.new()  # lueur chaude, sans ombres
@@ -32,8 +35,19 @@ func _murs() -> void:
 	_pan(Vector3(-4.925, 0, -4), Vector3(1.15, 2.8, 0.2), "e7c58e", "crepi", 2.5)
 	_pan(Vector3(1.125, 0, -4), Vector3(8.75, 2.8, 0.2), "e7c58e", "crepi", 2.5)
 	_pan(Vector3(-3.8, 2.1, -4), Vector3(1.1, 0.7, 0.2), "e7c58e", "crepi", 2.5)
-	for x in [-5.5, 5.5]:
-		_pan(Vector3(x, 0, 0), Vector3(0.2, 2.8, 8), "d8a86f", "crepi", 2.5)
+	_pan(Vector3(-5.5, 0, 0), Vector3(0.2, 2.8, 8), "d8a86f", "crepi", 2.5)
+	# L'aile des chambres, à droite : sol, fond, pignon.
+	_pan(Vector3(7.75, -0.2, 0), Vector3(4.5, 0.2, 8), "c99a72", "bois", 2.0)
+	_pan(Vector3(7.75, 0, -4), Vector3(4.5, 2.8, 0.2), "e7c58e", "crepi", 2.5)
+	_pan(Vector3(10, 0, 0), Vector3(0.2, 2.8, 8), "d8a86f", "crepi", 2.5)
+	# Mur du salon percé de deux portes : enfants (z -2,2) et parents (z 0).
+	for pan in [[-3.35, 1.3], [-1.1, 1.2], [2.25, 3.5]]:
+		_pan(Vector3(5.5, 0, pan[0]), Vector3(0.2, 2.8, pan[1]), "d8a86f", "crepi", 2.5)
+	for z in [-2.2, 0.0]:
+		_pan(Vector3(5.5, 2.1, z), Vector3(0.2, 0.7, 1.0), "d8a86f", "crepi", 2.5)
+	_cloison = _pan(Vector3(7.75, 0, -0.9), Vector3(4.3, 2.8, 0.15), "e7c58e", "crepi", 2.5)
+	# La chambre des parents reste fermée aussi côté caméra.
+	_pan(Vector3(7.75, 0, 3.9), Vector3(4.5, 2.8, 0.15), "e7c58e", "crepi", 2.5)
 	_pan(Vector3(2.1, 0, -3.5), Vector3(0.12, 1.9, 1.0), "b98a5c", "crepi", 2.5)  # cloison
 	var devant := StaticBody3D.new()  # mur invisible côté caméra
 	devant.position = Vector3(0, 1.4, 4)
@@ -46,14 +60,44 @@ func _murs() -> void:
 	_c._visuel(_c, Vector3(1.0, 1.65, -3.86), Vector3(0.05, 0.9, 0.04), Color("5a4636"))
 
 
-func _chambre() -> void:
-	meuble("bed", Vector3(3.8, 0, -2.75), 0.0, Vector3(1.2, 0.95, 1.0))
-	_solide(Vector3(3.8, 0.25, -2.75), Vector3(2, 0.5, 2.2))
-	_chevet(Vector3(2.45, 0, -3.62))
-	meuble("table_lamp", Vector3(2.45, 0.62, -3.62), 0.0)
-	meuble("wardrobe", Vector3(5.05, 0, -0.5), -PI / 2, Vector3.ONE, true)
-	meuble("rug", Vector3(3.6, 0.005, -0.9), 0.0, Vector3(1.0, 1.0, 0.8))
-	meuble("picture_frame", Vector3(3.8, 1.5, -3.87), 0.0, Vector3(1.3, 1.3, 1.0))
+# Junior et Sarah partagent la chambre : deux lits, un chevet entre les deux.
+func _chambre_enfants() -> void:
+	for x in [7.2, 9.3]:
+		meuble("bed", Vector3(x, 0, -2.85), 0.0, Vector3(0.7, 0.95, 1.0))
+		_solide(Vector3(x, 0.25, -2.85), Vector3(1.15, 0.5, 2.1))
+	_c._visuel(_c, Vector3(9.3, 0.56, -2.4), Vector3(0.9, 0.04, 1.2), Color("d6548a"))  # pagne de Sarah
+	_chevet(Vector3(8.25, 0, -3.62))
+	meuble("table_lamp", Vector3(8.25, 0.62, -3.62), 0.0)
+	meuble("rug", Vector3(6.6, 0.005, -1.7), 0.0, Vector3(0.7, 1.0, 0.6))
+	meuble("picture_frame", Vector3(8.25, 1.6, -3.87), 0.0, Vector3(1.3, 1.3, 1.0))
+	_lampe(Vector3(7.8, 2.4, -2.2))
+
+
+func _chambre_parents() -> void:
+	_meubles_parents.append(meuble("bed", Vector3(8.6, 0, 1.6), -PI / 2, Vector3(1.1, 0.95, 1.0)))
+	_meubles_parents.append(meuble("wardrobe", Vector3(7.5, 0, -0.45), 0.0, Vector3.ONE, true))
+	_lampe(Vector3(7.8, 2.4, 1.5))
+
+
+func _lampe(place: Vector3) -> void:
+	var lampe := OmniLight3D.new()
+	lampe.position = place
+	lampe.omni_range = 4.0
+	lampe.light_energy = 0.45
+	lampe.light_color = Color("ffd9a8")
+	_c.add_child(lampe)
+
+
+# La cloison entre la caméra et Junior s'abaisse : on ne le perd jamais de vue.
+func decouper(camera: Camera3D, junior: Node3D) -> void:
+	var cache := junior.global_position.x > 5.4 and junior.global_position.z < -0.9 \
+		and junior.global_position.z > -6.0 and camera.global_position.z > -0.9
+	var visuel := _cloison.get_child(_cloison.get_child_count() - 1) as MeshInstance3D
+	var part := 0.12 if cache else 1.0
+	visuel.scale.y = part
+	visuel.position.y = -1.4 * (1.0 - part)
+	for objet in _meubles_parents:
+		objet.visible = not cache
 
 
 func _cuisine() -> void:
@@ -69,6 +113,9 @@ func _cuisine() -> void:
 
 
 func _salon() -> void:
+	# L'ancien coin du lit devient un coin de repos.
+	meuble("armchair", Vector3(4.6, 0, -3.3), -0.6, Vector3.ONE, true)
+	meuble("picture_frame", Vector3(3.8, 1.5, -3.87), 0.0, Vector3(1.3, 1.3, 1.0))
 	meuble("sofa", Vector3(4.95, 0, 1.9), -PI / 2, Vector3.ONE, true)
 	meuble("coffee_table", Vector3(3.75, 0, 1.9), PI / 2, Vector3.ONE, true)
 	meuble("rug", Vector3(3.9, 0.008, 1.9), PI / 2, Vector3(1.0, 1.0, 1.0))
@@ -119,7 +166,7 @@ func _solide(centre: Vector3, taille: Vector3) -> void:
 
 
 # Mur ou sol texturé, solide, posé sur sa base.
-func _pan(base: Vector3, taille: Vector3, couleur: String, texture: String, motif: float) -> void:
+func _pan(base: Vector3, taille: Vector3, couleur: String, texture: String, motif: float) -> StaticBody3D:
 	var matiere := StandardMaterial3D.new()
 	matiere.albedo_color = Color(couleur)
 	matiere.albedo_texture = load(TEXTURE % texture)
@@ -136,3 +183,4 @@ func _pan(base: Vector3, taille: Vector3, couleur: String, texture: String, moti
 	visuel.mesh = boite
 	visuel.material_override = matiere
 	corps.add_child(visuel)
+	return corps

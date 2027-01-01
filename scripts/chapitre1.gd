@@ -16,33 +16,57 @@ const Cinema = preload("res://scripts/story/cinema.gd")
 const PLACE_TELE := Vector3(4.45, 0.1, 1.9)  # sur le canapé, face à la télé
 const Ville = preload("res://scripts/world/ville.gd")
 const Sons = preload("res://scripts/story/sons.gd")
+const Chemin = preload("res://scripts/world/chemin.gd")
 
 const DEHORS := Vector3(0, 0, 300)  # hors de portée de la caméra intérieure
 const SEUIL := Vector3(-3.8, 0, -4)  # porte vue de l'intérieur
 
 # Positions des personnages, objets et lieux de l'histoire.
 const POINTS := {
-	"Chemise": Vector3(3.2, 0.66, -1.9),
-	"Maman": Vector3(-2.5, 0, -2),
-	"Seau": Vector3(-4, 0.2, 2),
+	"Chemise": Vector3(6.9, 0.62, -2.0),
+	"Maman": Vector3(-1.4, 0, -2.55),  # dans la cuisine, devant le plan de travail
+	"Seau": DEHORS + Vector3(0.7, 0.16, 3.8),  # vide, au pied du perron
 	"Robinet": DEHORS + Exterieur.ROBINET,
+	"Douche": DEHORS + Exterieur.DOUCHE,
 	"Sarah": DEHORS + Vector3(3.0, 0, 9.0),
 	"Papa": DEHORS + Vector3(0.2, 0, 19.5),
 	"Rue": DEHORS + Vector3(2.3, 0, Exterieur.RUE_Z),
 }
 const TRAJET_SARAH: Array[Vector3] = [DEHORS + Vector3(3.0, 0, 9.0), DEHORS + Vector3(6.0, 0, 13.5),
 	DEHORS + Vector3(1.0, 0, 15.0), DEHORS + Vector3(-2.5, 0, 9.5)]
-# [objectif, cible, répliques]
+# [objectif, cible, répliques, geste]. Un PNJ pour cible : conversation filmée.
+# Sinon, Junior agit et murmure : le joueur garde la main.
 const ETAPES := [
-	["Mets ta chemise", "Chemise", ["Maman : Junior ! Debout, ou je viens avec le seau d’eau !", "Junior : Je suis debout !"]],
-	["Va voir Maman", "Maman", ["Maman : Ta chemise est à l’envers, monsieur le savant.", "Junior : C’est la mode, Maman.", "Maman : La mode va aller me chercher de l’eau."]],
-	["Prends le seau", "Seau", ["Junior : Toujours moi…"]],
-	["Sors remplir le seau au robinet de la cour", "Robinet", ["Junior : Plus vite, l’eau… l’école ne va pas m’attendre."]],
-	["Rapporte l’eau à Maman", "Maman", ["Maman : Merci, mon fils.", "Maman : Va voir ta sœur dans la cour, elle t’attend. Et ton père est au portail."]],
-	["Retrouve Sarah dans la cour", "Sarah", ["Sarah : Grand frère, regarde ! C’est nous quatre.", "Junior : Pourquoi je suis si grand ?", "Sarah : Parce que tu es mon grand frère. Tu m’aides ce soir ?", "Junior : Promis."]],
-	["Parle à Papa au portail", "Papa", ["Papa : Tiens, pour le transport.", "Junior : Merci, Papa.", "Papa : Cette année, ta place se mérite.", "Papa : Et choisis bien tes amis."]],
-	["Sors dans la rue, direction l’école", "Rue", []],
+	["Va voir Maman à la cuisine", "Maman", [
+		"Maman : Te voilà enfin ! Va chercher de l’eau dehors pour te laver !",
+		"Junior : Maintenant, Maman ?!",
+		"Maman : Non, l’année prochaine ! Le seau est devant la porte, vite !"], ""],
+	["Prends le seau vide, dehors", "Seau", [
+		"Junior (tout bas) : Vide, évidemment…"], "prendre"],
+	["Remplis le seau au robinet", "Robinet", [
+		"Junior (tout bas) : Allez, coule ! Je vais être en retard !"], "remplir"],
+	["Va te laver à la douche", "Douche", [
+		"Junior (tout bas) : Aïe aïe aïe ! Elle est glacée !"], "laver"],
+	["Mets ta chemise, dans la chambre", "Chemise", [
+		"Junior (tout bas) : Voilà. Propre… et beau, en plus !"], "habiller"],
+	["Retourne voir Maman", "Maman", [
+		"Maman : Ah ! Là, tu ressembles à un élève !",
+		"Junior : J’ai toujours été beau, Maman !",
+		"Maman : C’est ça ! Ta sœur t’attend dans la cour !",
+		"Maman : Et après, va au portail : ton père veut te voir !"], ""],
+	["Retrouve Sarah dans la cour", "Sarah", [
+		"Sarah : Grand frère ! Regarde mon dessin, c’est nous quatre !",
+		"Junior : Wouah ! Mais pourquoi je suis aussi grand ?",
+		"Sarah : Parce que tu es mon grand frère ! Tu m’aides ce soir ?",
+		"Junior : Oui, promis !"], "recevoir"],
+	["Parle à Papa au portail", "Papa", [
+		"Papa : Junior ! Approche. Tiens, pour le transport.",
+		"Junior : Merci, Papa !",
+		"Papa : Cette année, ta place, il faudra la mériter !",
+		"Papa : Et choisis bien tes amis."], "recevoir"],
+	["Sors dans la rue, direction l’école", "Rue", [], ""],
 ]
+const ETAPE_PAPA := 6  # Papa n'arrive au portail qu'après la demande de Maman
 # Ce que Sarah lance quand Junior s'approche en dehors de son étape.
 const APPELS := ["Grand frère ! Regarde-moi !", "Tu joues avec moi ?", "Maman te cherche !", "J’ai fait un dessin… après !"]
 
@@ -56,6 +80,7 @@ var _fleche: Label3D
 
 var _objets := {}
 var _main: BoneAttachment3D
+var _main_gauche: BoneAttachment3D  # celle qui porte le seau
 var _cinema := true
 var _joystick_touch_index := -1  # -1 : libre, -2 : souris, sinon index du doigt
 var _maison: Objets
@@ -73,6 +98,7 @@ var _termine := false
 var _message := ""
 var _message_fin := 0
 var _sons: Sons
+var _suivante := false  # le joueur veut la réplique suivante
 
 
 func _ready() -> void:
@@ -149,6 +175,8 @@ func _personnages() -> void:
 	_junior = Junior.new()
 	add_child(_junior)
 	_main = Fabrique.main_droite(_junior.body)
+	_main_gauche = Fabrique.main_droite(_junior.body)
+	_main_gauche.bone_name = "LeftHand"
 	Fabrique.porter_haut(_junior.body, false)  # la chemise est sur le lit
 	_objets["Chemise"] = _objet(Vector3(0.45, 0.08, 0.35), Color("9fd3e6"), POINTS["Chemise"])
 	_objets["Seau"] = _seau(POINTS["Seau"])
@@ -161,8 +189,8 @@ func _personnages() -> void:
 	for nom: String in ["Maman", "Sarah", "Papa"]:
 		var modele := Fabrique.creer(nom)
 		modele.position = POINTS[nom]
-		if nom == "Papa":
-			modele.rotation.y = PI  # il regarde la maison
+		if nom in ["Papa", "Maman"]:
+			modele.rotation.y = PI  # Papa regarde la maison, Maman sa cuisine
 		# L'enveloppe physique est indépendante du squelette et de ses os.
 		var corps := AnimatableBody3D.new()
 		corps.name = "CollisionBody"
@@ -182,6 +210,7 @@ func _personnages() -> void:
 		etiquette.position = Vector3(0, 2.0 if nom != "Sarah" else 2.15, 0)
 		modele.add_child(etiquette)
 	_pnj["Sarah"].approche.connect(_sarah_parle)
+	_presenter_papa(false)
 	_passants()
 	var ville := Ville.new()
 	ville.name = "Ville"
@@ -189,23 +218,40 @@ func _personnages() -> void:
 	_exterieur.add_child(ville)
 
 
+# Un vrai seau : évasé, ouvert, avec son anse.
 func _seau(place: Vector3) -> Node3D:
 	var seau := Node3D.new()
 	seau.position = place
 	add_child(seau)
 	var forme := CylinderMesh.new()
-	forme.top_radius = 0.17
+	forme.top_radius = 0.18
 	forme.bottom_radius = 0.13
 	forme.height = 0.3
 	forme.cap_top = false
 	_visuel(seau, Vector3.ZERO, Vector3.ZERO, Color("3a6ea5"), forme)
+	((seau.get_child(0) as MeshInstance3D).material_override as StandardMaterial3D).cull_mode = BaseMaterial3D.CULL_DISABLED
 	var eau := CylinderMesh.new()
-	eau.top_radius = 0.155
-	eau.bottom_radius = 0.155
+	eau.top_radius = 0.165
+	eau.bottom_radius = 0.165
 	eau.height = 0.02
 	_visuel(seau, Vector3(0, 0.1, 0), Vector3.ZERO, Color("7ec8e8"), eau)
 	(seau.get_child(1) as Node3D).hide()  # vide
+	for i in 8:  # anse en arc, d'un bord à l'autre
+		var a := PI * i / 8.0
+		var b := PI * (i + 1) / 8.0
+		var p := Vector3(cos(a) * 0.18, 0.15 + sin(a) * 0.16, 0)
+		var q := Vector3(cos(b) * 0.18, 0.15 + sin(b) * 0.16, 0)
+		_visuel(seau, (p + q) / 2.0, Vector3(p.distance_to(q) + 0.01, 0.02, 0.02), Color("2a2a2a"))
+		(seau.get_child(seau.get_child_count() - 1) as Node3D).rotation.z = atan2(q.y - p.y, q.x - p.x)
 	return seau
+
+
+func _presenter_papa(present: bool) -> void:
+	var papa: Node3D = _pnj["Papa"].get_parent()
+	papa.visible = present
+	(_pnj["Papa"] as Node).set_physics_process(present)
+	for forme: CollisionShape3D in papa.get_node("CollisionBody").find_children("*", "CollisionShape3D", true, false):
+		forme.disabled = not present
 
 
 # Sarah s'arrête et parle dès que Junior s'approche.
@@ -281,6 +327,7 @@ func _prendre(objet: Node3D) -> void:
 
 
 func _debut_scene() -> void:
+	_message_fin = 0
 	_cinema = true
 	_joystick_touch_index = -1
 	_junior.set_touch_direction(Vector2.ZERO)
@@ -312,37 +359,32 @@ func _cinematique() -> void:
 	_debut_scene()
 	var m := _mise_en_scene
 	var anim: AnimationPlayer = _junior.animator
-	_junior.position = Vector3(3.8, 0.62, -2.4)
+	_junior.position = Objets.LIT
 	_junior.jouer("death", 0.0)  # fin de l'animation : allongé
 	anim.seek(anim.current_animation_length, true)
 	anim.pause()
 	_objectif.text = ""
 	_exterieur.show()
 	m.voile(1.0)
-	m.titre("LE PRIX D’UNE PLACE", "Chapitre 1 — Le réveil")
+	m.titre("LE PRIX D’UNE PLACE", "Brazzaville, les années 1980 — Le réveil")
 	m.cadrer(DEHORS + Vector3(5, 13, 36), DEHORS + Vector3(0, 2, 0))
 	await m.fondu(0.0, 1.5)
-	await m.plan(DEHORS + Vector3(5, 13, 36), DEHORS + Vector3(3, 7, 25), DEHORS + Vector3(0, 2, 0), 4.5)
+	await m.plan(DEHORS + Vector3(5, 13, 36), DEHORS + Vector3(3, 7, 25), DEHORS + Vector3(0, 2, 0), 4.0)
 	m.titre("", "")
 	_sons.jouer("coq")
-	var duree := _dire("Brazzaville, 7 heures du matin. Le coq chante.")
-	await m.plan(DEHORS + Vector3(-13, 2.2, 14), DEHORS + Vector3(-6, 2.0, 13), DEHORS + Vector3(-1, 2.0, 0), maxf(4.0, duree))
-	await m.plan(DEHORS + Vector3(2.3, 1.7, 22), DEHORS + Vector3(0.5, 1.8, 9), DEHORS + Vector3(-0.4, 1.4, 0), 4.0)
+	await m.plan(DEHORS + Vector3(-13, 2.2, 14), DEHORS + Vector3(-6, 2.0, 13), DEHORS + Vector3(-1, 2.0, 0), 3.0)
 	await m.fondu(1.0, 0.6)
 	_exterieur.hide()
-	m.cadrer(Vector3(-4, 2.6, 3.5), Vector3(0, 0.8, -1.5))
-	duree = _dire("La maison s’éveille.")
+	m.cadrer(Vector3(0.9, 1.9, 0.6), Vector3(-1.4, 1.2, -2.55))
 	await m.fondu(0.0, 0.6)
-	await m.plan(Vector3(-4, 2.6, 3.5), Vector3(-2, 2.2, 2.5), Vector3(0, 0.8, -1.5), maxf(3.0, duree))
-	duree = _dire("Maman : Junior ! Debout, ou je viens avec le seau d’eau !")
-	await m.plan(Vector3(-0.5, 1.6, 0), Vector3(-1.2, 1.5, -0.4), Vector3(-2.5, 1.2, -2), maxf(3.5, duree))
+	var duree := _dire("Maman : Junior, réveille-toi ! Tu dois aller à l’école !!!")
+	await m.plan(Vector3(0.9, 1.9, 0.6), Vector3(0.3, 1.7, -0.2), Vector3(-1.4, 1.2, -2.55), duree)
 	anim.play_backwards("jeu/death")
-	duree = _dire("Junior : Je suis debout, je suis debout…")
-	await m.plan(Vector3(1.2, 1.8, -0.2), Vector3(2, 1.7, -0.8), Vector3(3.8, 0.9, -2.4), maxf(3.0, duree))
-	_junior.position = Vector3(2.6, 0, -1.2)
+	duree = _dire("Junior : Je suis déjà réveillé !!!")
+	await m.plan(Vector3(5.8, 2.2, -1.1), Vector3(6.0, 2.0, -1.4), Vector3(7.4, 0.7, -2.8), duree)
+	_junior.position = Vector3(6.2, 0, -1.5)
 	_junior.body.rotation.y = 0.0
 	_junior.jouer("idle")
-	_exterieur.hide()
 	_fin_scene()
 
 
@@ -350,13 +392,13 @@ func _cinematique() -> void:
 # [nom, corps de base, position, trajet (vide : reste sur place), réplique]
 const HABITANTS := [
 	["Voisin", "Voisin", Vector3(-14, 0, 26), [Vector3(14, 0, 26), Vector3(-14, 0, 26)],
-		"Voisin : Bonjour Junior ! Ça va chez vous ?"],
+		"Voisin : Eh, Junior ! Bien dormi ?!"],
 	["Voisine", "Voisine", Vector3(14, 0, 28.5), [Vector3(-14, 0, 28.5), Vector3(14, 0, 28.5)],
-		"Voisine : Salue ta maman de ma part."],
-	["Brice", "Junior", Vector3(-4, 0, 24.5), [], "Brice : Junior ! On joue au foot tout à l’heure ?"],
-	["Tonton Paul", "Papa", Vector3(7, 0, 24.5), [], "Tonton Paul : L’école d’abord, mon petit."],
-	["Tata Mado", "Maman", Vector3(-10, 0, 24.5), [], "Tata Mado : Comme tu as grandi !"],
-	["Grâce", "Sarah", Vector3(10, 0, 27), [], "Grâce : Sarah est à la maison ?"],
+		"Voisine : Dis bonjour à ta maman !"],
+	["Brice", "Junior", Vector3(-4, 0, 24.5), [], "Brice : Junior ! Foot après les cours, hein !"],
+	["Tonton Paul", "Papa", Vector3(7, 0, 24.5), [], "Tonton Paul : File à l’école, champion !"],
+	["Tata Mado", "Maman", Vector3(-10, 0, 24.5), [], "Tata Mado : Hé ! Comme tu as grandi, toi !"],
+	["Grâce", "Sarah", Vector3(10, 0, 27), [], "Grâce : Elle est où, Sarah ?"],
 ]
 
 
@@ -388,8 +430,20 @@ func _saluer(texte: String) -> void:
 
 # Affiche une réplique, joue sa voix et renvoie le temps qu'il lui faut.
 func _dire(texte: String) -> float:
+	_montrer(texte)
+	var voix := _sons.dire(texte)
+	# Sans fichier de voix, le temps de lire la phrase.
+	return voix + 0.35 if voix > 0.0 else maxf(1.8, 0.8 + texte.length() * 0.055)
+
+
+# Les murmures de Junior (lui seul les entend) ont leur propre couleur.
+func _montrer(texte: String) -> void:
 	_dialogue.text = texte
-	return maxf(1.5, _sons.dire(texte) + 0.3)
+	_dialogue.add_theme_color_override("font_color", Color("ffe9a8") if _murmure(texte) else Color.WHITE)
+
+
+func _murmure(texte: String) -> bool:
+	return texte.begins_with("Junior (tout bas)")
 
 
 # L'orage éclate dans la cour : surprise, puis course jusqu'à la maison.
@@ -404,17 +458,17 @@ func _orage() -> void:
 	var recul := milieu + Vector3(0, 2.0, 6.5)
 	meteo.changer_meteo("orage", 9.0)
 	lecteur.play("jeu/idle")
-	await m.plan(recul, recul + Vector3(0, -0.4, -1.0), milieu + Vector3(0, 3.0, 0), _dire("Sarah : Junior, regarde le ciel… Il est devenu tout noir !"))
-	await m.plan(recul, recul, milieu + Vector3(0, 1.3, 0), _dire("Junior : Pourtant, il faisait beau tout à l’heure."))
+	await m.plan(recul, recul + Vector3(0, -0.4, -1.0), milieu + Vector3(0, 3.0, 0), _dire("Sarah : Grand frère ! Regarde le ciel, il est tout noir !"))
+	await m.plan(recul, recul, milieu + Vector3(0, 1.3, 0), _dire("Junior : Quoi ?! Il faisait beau il y a deux minutes !"))
 	meteo._eclairs.frapper()
 	_sons.jouer("tonnerre_proche")
 	_junior.jouer("hit")
 	lecteur.play("jeu/hit")
-	await m.plan(milieu + Vector3(1.5, 1.6, 3.0), milieu + Vector3(1.0, 1.5, 2.5), milieu + Vector3(0, 1.0, 0), _dire("Sarah : Aïe ! Tu as entendu ça ?"))
+	await m.plan(milieu + Vector3(1.5, 1.6, 3.0), milieu + Vector3(1.0, 1.5, 2.5), milieu + Vector3(0, 1.0, 0), _dire("Sarah : Aaah ! Tu as entendu ça ?!"))
 	_junior.jouer("idle")
 	lecteur.play("jeu/idle")
 	await m.plan(recul, recul, milieu + Vector3(0, 1.3, 0), _dire("Junior : C’est l’orage ! Il arrive sur nous !"))
-	await m.plan(DEHORS + Vector3(2.5, 2.0, 10), DEHORS + Vector3(1.5, 2.0, 8), DEHORS + Vector3(-0.4, 1.5, 0), _dire("Maman : Junior ! Sarah ! Rentrez vite, il va pleuvoir !"))
+	await m.plan(DEHORS + Vector3(2.5, 2.0, 10), DEHORS + Vector3(1.5, 2.0, 8), DEHORS + Vector3(-0.4, 1.5, 0), _dire("Maman : Les enfants ! Rentrez vite, il va pleuvoir !!!"))
 	meteo._eclairs.frapper()
 	_sons.jouer("tonnerre_proche")
 	await m.plan(recul, recul, milieu + Vector3(0, 1.3, 0), _dire("Sarah : Ça y est, ça tombe !"))
@@ -432,30 +486,25 @@ func _orage() -> void:
 	lecteur.play("jeu/idle")
 	m.cadrer(Vector3(0.6, 2.3, 3.2), Vector3(-1.5, 1.0, -0.6))
 	await m.fondu(0.0, 0.4)
-	await m.attendre(_dire("Maman : Regardez-moi ça, vous êtes trempés ! Venez vous sécher."))
-	await m.attendre(_dire("Junior : On a couru aussi vite qu’on a pu, maman."))
+	await m.attendre(_dire("Maman : Regardez-moi ça ! Trempés comme des poissons !"))
+	await m.attendre(_dire("Junior : Mais on a couru, Maman !"))
 	meteo.changer_meteo("nuageux", 8.0)
-	await m.attendre(_dire("La pluie se calme."))
 	await m.fondu(1.0, 0.4)
 	# Sarah reste à la maison, devant la télé ; Junior reprend la main.
 	await _sarah_regarde_la_tele(sarah, lecteur)
 	_fin_scene()
 
 
-# Sarah marche jusqu'au canapé, s'assoit et la télé s'allume.
+# Sarah contourne les meubles jusqu'au canapé, s'assoit et la télé s'allume.
 func _sarah_regarde_la_tele(sarah: Node3D, lecteur: AnimationPlayer) -> void:
 	var m := _mise_en_scene
-	var devant := PLACE_TELE + Vector3(-0.3, -PLACE_TELE.y, 0)
-	m.cadrer(Vector3(0.5, 2.2, 3.7), Vector3(3.6, 0.8, 1.2))
+	m.cadrer(Vector3(0.5, 2.6, 3.9), Vector3(3.6, 0.6, 1.6))
 	await m.fondu(0.0, 0.4)
-	var vers := devant - sarah.global_position
-	sarah.global_rotation.y = atan2(vers.x, vers.z)
-	lecteur.play("jeu/walk")
-	var marche := create_tween()
-	marche.tween_property(sarah, "global_position", devant, vers.length() / 1.6)
-	while marche.is_running() and not m.passer:
-		await get_tree().process_frame
-	marche.kill()
+	var corps: CollisionObject3D = sarah.get_node("CollisionBody")
+	# D'abord le bout libre de la table basse, puis de côté entre table et canapé.
+	var trajet := Chemin.trouver(get_world_3d(), sarah.global_position, Vector3(4.25, 0, 3.1), [corps.get_rid()])
+	trajet.append(Vector3(4.28, 0, 1.9))
+	await _suivre(sarah, lecteur, trajet, 1.6)
 	sarah.global_position = PLACE_TELE
 	sarah.global_rotation.y = -PI / 2
 	lecteur.play("jeu/sit")
@@ -465,6 +514,16 @@ func _sarah_regarde_la_tele(sarah: Node3D, lecteur: AnimationPlayer) -> void:
 	await m.plan(Vector3(2.0, 1.9, 4.0), Vector3(2.6, 1.7, 3.6), Vector3(4.4, 0.7, 1.7), 1.5)
 	await m.plan(Vector3(-2.2, 1.7, 2.9), Vector3(-2.8, 1.5, 2.4), Vector3(-5.1, 0.9, 1.3), 2.0)
 	await m.fondu(1.0, 0.4)
+
+
+func _suivre(perso: Node3D, lecteur: AnimationPlayer, trajet: Array[Vector3], vitesse: float) -> void:
+	lecteur.play("jeu/walk")
+	for point in trajet:
+		while perso.global_position.distance_to(point) > 0.02 and not _mise_en_scene.passer:
+			var ecart := point - perso.global_position
+			perso.global_rotation.y = atan2(ecart.x, ecart.z)
+			perso.global_position = perso.global_position.move_toward(point, vitesse * get_process_delta_time())
+			await get_tree().process_frame
 
 
 # Écran lumineux posé devant le téléviseur, avec une lueur qui varie.
@@ -496,7 +555,13 @@ func _courir(sarah: Node3D, lecteur: AnimationPlayer, perron: Vector3, repliques
 	var porte := DEHORS + Vector3(-0.4, 0.34, 0.8)
 	_junior.jouer("run")
 	lecteur.play("jeu/run")
-	var coureurs := [[_junior, _junior.body, 3.6, perron], [sarah, sarah, 3.3, perron + Vector3(0.6, 0, 0.3)]]
+	var exclus: Array[RID] = [_junior.get_rid(), (sarah.get_node("CollisionBody") as CollisionObject3D).get_rid()]
+	var coureurs := [[_junior, _junior.body, 3.6], [sarah, sarah, 3.3]]
+	for c: Array in coureurs:
+		var depart: Vector3 = (c[0] as Node3D).global_position
+		var trajet := Chemin.trouver(get_world_3d(), depart, Vector3(perron.x, depart.y, perron.z), exclus)
+		trajet.append(porte)  # du perron, tout droit vers la porte
+		c.append(trajet)
 	var temps := 0.0
 	var dite := -1
 	while not _mise_en_scene.passer:
@@ -512,12 +577,11 @@ func _courir(sarah: Node3D, lecteur: AnimationPlayer, perron: Vector3, repliques
 			if noeud.global_position.distance_to(porte) < 0.1:
 				continue
 			arrives = false
-			var but: Vector3 = c[3]
-			# Au-delà du perron (z < 6,3), tout droit vers la porte.
-			if noeud.global_position.z <= but.z + 0.1:
-				but = porte
-			var ecart := but - noeud.global_position
-			noeud.global_position = noeud.global_position.move_toward(but, c[2] * delta)
+			var trajet: Array[Vector3] = c[3]
+			while trajet.size() > 1 and noeud.global_position.distance_to(trajet[0]) < 0.1:
+				trajet.remove_at(0)
+			var ecart := trajet[0] - noeud.global_position
+			noeud.global_position = noeud.global_position.move_toward(trajet[0], c[2] * delta)
 			(c[1] as Node3D).global_rotation.y = atan2(ecart.x, ecart.z)
 		var suivi := _junior.global_position
 		_mise_en_scene.cadrer(suivi + Vector3(3.0, 2.2, 4.5), suivi + Vector3(0, 1.0, -1.0))
@@ -543,7 +607,7 @@ func _cadrer_replique(replique: String) -> void:
 	var haut := 1.0 if (cible == "Sarah" and not junior_parle) else 1.45
 	var place := ecoute + axe * 0.9 + cote * 0.8 + Vector3(0, 1.75, 0)
 	if not _dehors:  # rester dans la pièce
-		place.x = clampf(place.x, -5.2, 5.2)
+		place.x = clampf(place.x, -5.2, 5.2 if parleur.x < 5.5 else 9.7)
 		place.z = clampf(place.z, -3.7, 3.8)
 	_mise_en_scene.cadrer(place, parleur + Vector3(0, haut, 0))
 
@@ -558,7 +622,7 @@ func _final() -> void:
 	meteo.changer_meteo("nuageux", 10.0)
 	_junior.global_position = DEHORS + Vector3(2.3, 0, Exterieur.RUE_Z + 1.5)
 	_junior.marcher_vers(_junior.global_position + Vector3(13, 0, 0), 11.0)
-	_dire("Junior : Choisir ses amis… comme si c’était si facile.")
+	_dire("Junior (tout bas) : Choisir mes amis… Je ne suis plus un bébé !")
 	await m.plan(DEHORS + Vector3(-4, 1.8, 27.5), DEHORS + Vector3(0, 2.0, 28.5), DEHORS + Vector3(6, 1.2, 26.5), 5.0)
 	_dialogue.text = ""
 	await m.plan(DEHORS + Vector3(2, 3, 31), DEHORS + Vector3(14, 17, 40), DEHORS + Vector3(2, 1, 8), 6.0)
@@ -605,6 +669,13 @@ func _aide() -> void:
 	add_child(_fleche)
 	_manette(calque)
 	_commandes.append(calque.get_node("JoystickZone"))
+
+
+# Pendant une conversation, un toucher ou un clic passe à la réplique suivante.
+# Ce n'est jamais obligatoire : les répliques s'enchaînent toutes seules.
+func _input(event: InputEvent) -> void:
+	if _ligne >= 0 and event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		_suivante = true
 
 
 # Faire glisser le doigt (ou la souris, bouton droit) tourne la caméra dehors.
@@ -723,16 +794,21 @@ func _pres_de_la_cible() -> bool:
 func _unhandled_key_input(event: InputEvent) -> void:
 	if not event.pressed or event.echo:
 		return
-	if _cinema and event.physical_keycode == KEY_ENTER:
-		_mise_en_scene.passer = true
+	if event.physical_keycode == KEY_ENTER:
+		if _cinema:
+			_mise_en_scene.passer = true
+		elif _ligne >= 0:
+			_suivante = true
+		else:
+			_interagir()
 	elif event.physical_keycode == KEY_F2:
 		Fabrique.alterner_animations(get_tree())
-	elif event.physical_keycode in [KEY_E, KEY_ENTER]:
+	elif event.physical_keycode == KEY_E:
 		_interagir()
 
 
 func _interagir() -> void:
-	if _cinema or _transition:
+	if _cinema or _transition or _ligne >= 0:
 		return
 	if _junior.action == "sleep":
 		_junior.se_lever()
@@ -741,7 +817,7 @@ func _interagir() -> void:
 		return
 	var repliques: Array = ETAPES[_etape][2] if _etape < ETAPES.size() else []
 	# L'histoire passe avant les objets du décor.
-	if _ligne < 0 and (repliques.is_empty() or not _pres_de_la_cible()):
+	if repliques.is_empty() or not _pres_de_la_cible():
 		var objet := Interactif.proche(get_tree(), _junior.global_position)
 		if objet != null:
 			(objet.get("action") as Callable).call()
@@ -749,36 +825,58 @@ func _interagir() -> void:
 			_maison.deposer_gobelet(_junior, _junior.body)
 		return
 	var cible: String = ETAPES[_etape][1]
-	_ligne += 1
-	if _ligne == 0:
-		_bloquer(true)
-		_bulle.hide()
-		if _pnj.has(cible):
-			_pnj[cible].en_dialogue = true
-			var vers := _position_cible(cible) - _junior.global_position
-			_junior.body.rotation.y = atan2(vers.x, vers.z)
-			_mise_en_scene.debut()
-			_mise_en_scene._bouton.hide()
-			for commande in _commandes:
-				commande.hide()
-		_geste(_etape)
-	if _ligne < repliques.size():
-		_dialogue.text = repliques[_ligne] + "  ▶"
-		_sons.dire(repliques[_ligne])
-		_cadrer_replique(repliques[_ligne])
-		return
-	_ligne = -1
-	if _etape == 0:
-		_objets["Chemise"].hide()  # Junior l'a enfilée
-		Fabrique.porter_haut(_junior.body, true)
 	if _pnj.has(cible):
-		_pnj[cible].en_dialogue = false
-		_mise_en_scene.fin()
-		_junior.placer_camera()
-		(_junior.get_node("Camera3D") as Camera3D).make_current()
-		for commande in _commandes:
-			commande.show()
+		_converser(cible, repliques)
+	elif ETAPES[_etape][3] == "laver":
+		_se_laver()
+	else:
+		_geste(ETAPES[_etape][1], ETAPES[_etape][3])
+		_murmurer(repliques[0])
+		_etape += 1
+
+
+# Junior pense tout haut sans s'arrêter.
+func _murmurer(texte: String) -> void:
+	_message = texte
+	_message_fin = Time.get_ticks_msec() + int(_dire(texte) * 1000.0)
+
+
+func _converser(cible: String, repliques: Array) -> void:
+	_ligne = 0
+	_message_fin = 0
+	_bloquer(true)
+	_bulle.hide()
+	_fleche.hide()
+	_pnj[cible].en_dialogue = true
+	_joystick_touch_index = -1  # le doigt resté sur le joystick n'avance plus Junior
+	_junior.set_touch_direction(Vector2.ZERO)
+	var vers := _position_cible(cible) - _junior.global_position
+	_junior.body.rotation.y = atan2(vers.x, vers.z)
+	_mise_en_scene.debut()
+	_mise_en_scene._bouton.hide()
+	for commande in _commandes:
+		commande.hide()
+	_bouton_action.hide()
+	_geste(cible, ETAPES[_etape][3])
+	while _ligne < repliques.size():
+		_suivante = false
+		var reste := _dire(repliques[_ligne])
+		_cadrer_replique(repliques[_ligne])
+		while reste > 0.0 and not _suivante:
+			await get_tree().process_frame
+			reste -= get_process_delta_time()
+		_ligne += 1
+	_ligne = -1
+	_pnj[cible].en_dialogue = false
+	_mise_en_scene.fin()
+	_junior.placer_camera()
+	(_junior.get_node("Camera3D") as Camera3D).make_current()
+	for commande in _commandes:
+		commande.show()
+	_bouton_action.show()
 	_etape += 1
+	if _etape == ETAPE_PAPA:
+		_presenter_papa(true)
 	_dialogue.text = ""
 	_sons.taire()
 	_bloquer(false)
@@ -786,30 +884,65 @@ func _interagir() -> void:
 		_orage()
 
 
+# La porte de la douche s'ouvre, Junior entre avec son seau, et ressort propre.
+func _se_laver() -> void:
+	_debut_scene()
+	var m := _mise_en_scene
+	var douche := DEHORS + Exterieur.DOUCHE
+	m.cadrer(douche + Vector3(2.2, 2.0, -3.6), douche + Vector3(0, 1.0, 0.6))
+	_exterieur.ouvrir_douche(true)
+	_junior.global_position = douche + Vector3(0, 0, -0.2)
+	var marche: Tween = _junior.marcher_vers(douche + Vector3(0, 0.05, 1.3), 1.4)
+	await m.attendre(1.4)
+	marche.kill()
+	_junior.global_position = douche + Vector3(0, 0.05, 1.3)
+	_junior.jouer("idle")
+	_exterieur.ouvrir_douche(false)
+	await m.attendre(0.6)
+	_sons.jouer("pluie_boucle", -4.0)  # bruit d'eau provisoire
+	await m.attendre(_dire(ETAPES[_etape][2][0]))
+	await m.fondu(1.0, 0.4)
+	for son in _sons.get_children():
+		if son is AudioStreamPlayer and (son as AudioStreamPlayer).stream == Sons.charger("sons", "pluie_boucle"):
+			(son as AudioStreamPlayer).stop()
+	(_objets["Seau"].get_child(1) as Node3D).hide()
+	_junior.porte_seau = false
+	_junior.jouer("idle")
+	_objets["Seau"].reparent(self)
+	_objets["Seau"].top_level = false
+	_objets["Seau"].global_transform = Transform3D(Basis.IDENTITY, douche + Vector3(0.75, 0.16, -0.3))
+	_junior.global_position = douche + Vector3(0, 0.02, -0.3)
+	_junior.body.rotation.y = PI
+	_etape += 1
+	_fin_scene()
+
+
 # Le geste qui accompagne chaque étape.
-func _geste(etape: int) -> void:
-	var cible: String = ETAPES[etape][1]
-	if cible in ["Chemise", "Seau"]:
-		_junior.play_action("pickup")
-		await get_tree().create_timer(0.4).timeout
-		_prendre(_objets[cible])
-	elif cible == "Robinet":
-		_junior.play_action("fix")
-		await get_tree().create_timer(0.8).timeout
-		(_objets["Seau"].get_child(1) as Node3D).show()  # plein
-	elif etape == 4:
-		_junior.play_action("interact")
-		await get_tree().create_timer(0.4).timeout
-		_objets["Seau"].reparent(self)
-		_objets["Seau"].global_transform = Transform3D(Basis.IDENTITY, POINTS["Maman"] + Vector3(0.45, 0.16, 0))
-	elif cible in ["Sarah", "Papa"]:
-		# Sarah donne le dessin, Papa donne le billet.
-		var cadeau := _objet(Vector3(0.22, 0.01, 0.16), Color("f5f1e3") if cible == "Sarah" else Color("6fae6a"), Vector3.ZERO)
-		_junior.play_action("interact")
-		await get_tree().create_timer(0.4).timeout
-		_prendre(cadeau)
-		await get_tree().create_timer(2.0).timeout
-		cadeau.queue_free()  # rangé dans la poche
+func _geste(cible: String, geste: String) -> void:
+	match geste:
+		"prendre":
+			_junior.play_action("pickup")
+			await get_tree().create_timer(0.4).timeout
+			_objets[cible].reparent(_main_gauche)
+			_objets[cible].top_level = true  # le seau reste droit dans la main
+			_junior.porte_seau = true
+		"habiller":
+			_junior.play_action("pickup")
+			await get_tree().create_timer(0.4).timeout
+			_objets["Chemise"].hide()
+			Fabrique.porter_haut(_junior.body, true)
+		"remplir":
+			_junior.play_action("fix")
+			await get_tree().create_timer(0.8).timeout
+			(_objets["Seau"].get_child(1) as Node3D).show()  # plein
+		"recevoir":
+			# Sarah donne le dessin, Papa donne le billet.
+			var cadeau := _objet(Vector3(0.22, 0.01, 0.16), Color("f5f1e3") if cible == "Sarah" else Color("6fae6a"), Vector3.ZERO)
+			_junior.play_action("interact")
+			await get_tree().create_timer(0.4).timeout
+			_prendre(cadeau)
+			await get_tree().create_timer(2.0).timeout
+			cadeau.queue_free()  # rangé dans la poche
 
 
 # Junior ne bouge pas pendant qu'on parle.
@@ -823,6 +956,12 @@ func _bloquer(oui: bool) -> void:
 
 
 func _process(_delta: float) -> void:
+	_interieur.decouper(get_viewport().get_camera_3d(), _junior)
+	if _objets["Seau"].top_level:  # pendu à la main, anse en haut
+		var main := _main_gauche.global_position
+		var ecart: Vector3 = _junior.body.global_basis.x.normalized() * 0.05  # loin de la jambe
+		main.y = maxf(main.y - 0.3, _junior.global_position.y + 0.16)  # jamais sous le sol
+		_objets["Seau"].global_transform = Transform3D(Basis.IDENTITY, Vector3(main.x, main.y, main.z) + ecart)
 	_sons.actualiser(_exterieur.visible, meteo.valeurs["pluie"], _maison.radio_allumee,
 		_junior.animator.assigned_animation, _maison.porte_ouverte)
 	if _bulle.visible:
@@ -834,11 +973,7 @@ func _process(_delta: float) -> void:
 		return
 	# Franchir la porte ouverte fait sortir.
 	if not _dehors and _maison.porte_ouverte and _junior.position.z < SEUIL.z + 0.05:
-		if _etape == 0:
-			_junior.position.z = SEUIL.z + 0.3
-			annoncer("Junior : Pas sans ma chemise !")
-		else:
-			sortir()
+		sortir()
 		return
 	if _etape >= ETAPES.size():
 		return
@@ -847,6 +982,9 @@ func _process(_delta: float) -> void:
 	var cible_dehors := place.z > DEHORS.z / 2
 	if cible_dehors != _dehors:  # la flèche montre d'abord la porte
 		place = DEHORS + Vector3(0, 0, 0.5) if _dehors else SEUIL + Vector3(0, 0, 0.4)
+	# Porte de la chambre fermée entre Junior et son but : la flèche la montre.
+	if not _dehors and not _maison.chambre_ouverte and (_junior.position.x > 5.5) != (place.x > 5.5):
+		place = Objets.PORTE_CHAMBRE
 	_fleche.position = place + Vector3(0, 2.3, 0)
 	_fleche.visible = _ligne < 0
 	_objectif.text = "Objectif : " + ETAPES[_etape][0]
@@ -856,7 +994,7 @@ func _process(_delta: float) -> void:
 		return
 	if _ligne >= 0:
 		return
-	_dialogue.text = _invite()
+	_montrer(_invite())
 
 
 # Ce que Junior peut faire là où il est.
@@ -870,7 +1008,7 @@ func _invite() -> String:
 	if _junior.est_occupe():
 		return ""
 	if _etape < ETAPES.size() and not (ETAPES[_etape][2] as Array).is_empty() and _pres_de_la_cible():
-		return "Appuie sur E"
+		return ("E : parler à " + ETAPES[_etape][1]) if _pnj.has(ETAPES[_etape][1]) else "E : " + (ETAPES[_etape][0] as String).to_lower()
 	var objet := Interactif.proche(get_tree(), _junior.global_position)
 	if objet != null:
 		return (objet.get("invite") as Callable).call()

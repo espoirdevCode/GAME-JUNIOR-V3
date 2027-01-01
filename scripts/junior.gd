@@ -3,6 +3,9 @@ extends CharacterBody3D
 const Fabrique = preload("res://scripts/characters/character_factory.gd")
 const ACTIONS := {KEY_F: "fight", KEY_T: "talk", KEY_C: "sit", KEY_K: "death", KEY_R: "fix", KEY_G: "pickup", KEY_V: "dance", KEY_X: "roll", KEY_H: "hit", KEY_P: "push", KEY_J: "jab"}
 
+const PORTER := preload("res://assets/Characters/Mixamo/porter_seau.res")
+const VITESSE_SEAU := 1.3  # on ne court pas avec un seau
+const BRAS := ["LeftShoulder", "LeftUpperArm", "LeftLowerArm", "LeftHand"]
 const RECUL := 0.3  # la pose assise recule le bassin de 0,3 m : il tombe sur le siège
 
 @export var walk_speed: float = 1.6
@@ -17,6 +20,7 @@ var lacet := 0.0  # orientation de la caméra autour de Junior
 var camera_libre := false  # dehors : la caméra évite les murs
 var touch_jump_requested := false
 var animator: AnimationPlayer
+var porte_seau := false  # change la marche et l'attente
 var action := ""  # action en cours (combat, assis...), vide si libre
 
 var body: Node3D
@@ -50,14 +54,47 @@ func _ready() -> void:
 	animator = body.find_children("*", "AnimationPlayer", true, false)[0]
 	animator.playback_default_blend_time = 0.2
 	animator.animation_finished.connect(_on_animation_finished)
+	_preparer_seau()
 	jouer("idle")
 
 
 func jouer(nom: String, fondu := -1.0) -> void:
-	if not animator.has_animation("jeu/" + nom):
+	var clip := _clip(nom)
+	if not animator.has_animation(clip):
 		return
 	animator.clear_queue()
-	animator.play("jeu/" + nom, fondu)
+	# Le clip de porteur avance moins vite que la marche du jeu : on l'accélère.
+	animator.play(clip, fondu, 1.25 if clip == "seau/porter" else 1.0)
+
+
+func _clip(nom: String) -> String:
+	if porte_seau:
+		if nom in ["walk", "run", "sprint"]:
+			return "seau/porter"
+		if nom == "idle":
+			return "seau/porter_idle"
+	return "jeu/" + nom
+
+
+# Marche : ton animation Mixamo. Attente : l'idle habituel, avec le bras gauche
+# qui garde la pose du porteur.
+func _preparer_seau() -> void:
+	var marche: Animation = PORTER.get_animation("porter")
+	var attente: Animation = animator.get_animation("jeu/idle").duplicate()
+	for t in attente.get_track_count():
+		var chemin := attente.track_get_path(t)
+		if not String(chemin.get_concatenated_subnames()) in BRAS:
+			continue
+		var source := marche.find_track(chemin, attente.track_get_type(t))
+		if source < 0:
+			continue
+		while attente.track_get_key_count(t) > 0:
+			attente.track_remove_key(t, 0)
+		attente.track_insert_key(t, 0.0, marche.track_get_key_value(source, 0))
+	var librairie := AnimationLibrary.new()
+	librairie.add_animation("porter", marche)
+	librairie.add_animation("porter_idle", attente)
+	animator.add_animation_library("seau", librairie)
 
 
 func _unhandled_key_input(event: InputEvent) -> void:
@@ -165,6 +202,12 @@ func _se_liberer() -> void:
 func _physics_process(delta: float) -> void:
 	if _installe:  # les tweens placent Junior, la physique attend
 		touch_jump_requested = false
+		if touch_direction.length() > 0.1 or Input.get_vector("ui_left", "ui_right", "ui_up", "ui_down") != Vector2.ZERO \
+				or [KEY_W, KEY_A, KEY_S, KEY_D].any(Input.is_physical_key_pressed):
+			if action == "sleep":
+				se_lever()
+			elif animator.assigned_animation == "jeu/sit_idle":
+				_asseoir()
 		return
 	if not is_on_floor():
 		velocity += get_gravity() * delta
@@ -181,6 +224,15 @@ func _physics_process(delta: float) -> void:
 
 	var jump := Input.is_action_just_pressed("ui_accept") or touch_jump_requested
 	touch_jump_requested = false
+	if porte_seau:
+		jump = false
+
+	# Assis, par terre ou couché : bouger suffit pour se relever.
+	if input != Vector2.ZERO:
+		if action == "sleep":
+			se_lever()
+		elif action in ["sit", "ground"] and animator.assigned_animation in ["jeu/sit_idle", "jeu/ground"]:
+			_asseoir()
 
 	# Bouger ou sauter interrompt combat, discussion et mort (pas le fait d'être assis).
 	if action in ["fight", "jab", "talk", "death", "fix", "pickup", "dance", "push", "interact"] and (input != Vector2.ZERO or jump):
@@ -200,6 +252,8 @@ func _physics_process(delta: float) -> void:
 		speed = run_speed * 1.5
 	if Input.is_physical_key_pressed(KEY_CTRL):
 		speed = walk_speed * 0.6
+	if porte_seau:
+		speed = minf(speed, VITESSE_SEAU)
 	var target := direction * speed
 	velocity.x = move_toward(velocity.x, target.x, acceleration * delta)
 	velocity.z = move_toward(velocity.z, target.z, acceleration * delta)
@@ -241,7 +295,7 @@ func _update_motion(speed: float) -> void:
 		wanted = "jump_land"
 	elif animator.assigned_animation == "jeu/jump_land" and animator.is_playing():
 		return
-	if animator.assigned_animation != "jeu/" + wanted:
+	if animator.assigned_animation != _clip(wanted):
 		jouer(wanted)
 
 

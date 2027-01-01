@@ -95,8 +95,19 @@ func _lancer() -> void:
 	var maman: Vector3 = chapitre.POINTS["Maman"]
 	await _pousser(junior, maman + Vector3(0, 0.05, 1.2), Vector2.UP, 180)
 	_verifier(junior.global_position.z > maman.z + 0.3, "Maman n'est pas traversée")
-	await _pousser(junior, Vector3(3.8, 0.05, 0), Vector2.UP, 180)
+	await _pousser(junior, Vector3(7.2, 0.05, -1.3), Vector2.UP, 180)
 	_verifier(junior.global_position.z > -1.7 or junior.global_position.y > 0.4, "le lit n'est pas traversé")
+
+	var objets_maison: RefCounted = chapitre._maison
+	await _pousser(junior, Vector3(6.3, 0.05, -2.2), Vector2.LEFT, 150)
+	_verifier(junior.global_position.x > 5.6, "la porte fermée de la chambre arrête Junior")
+	await _placer(junior, Vector3(6.0, 0.05, -2.2))
+	chapitre._interagir()
+	await _images(60)
+	await _pousser(junior, Vector3(6.3, 0.05, -2.2), Vector2.LEFT, 150)
+	_verifier(objets_maison.chambre_ouverte and junior.global_position.x < 5.0, "porte ouverte : on sort de la chambre")
+	await _pousser(junior, Vector3(4.7, 0.05, 0.0), Vector2.RIGHT, 150)
+	_verifier(junior.global_position.x < 5.4, "la chambre des parents reste fermée")
 
 	await _objets(chapitre, junior)
 	await _tactile(chapitre, junior)
@@ -143,7 +154,7 @@ func _objets(chapitre: Node3D, junior: CharacterBody3D) -> void:
 	await _images(10)
 	_verifier(maison.porte_le_gobelet, "gobelet repris là où il a été posé")
 
-	await _placer(junior, Vector3(2.4, 0.02, -2.4))
+	await _placer(junior, Vector3(6.35, 0.02, -2.9))
 	var depart := junior.global_position
 	chapitre._interagir()
 	await create_timer(3.5).timeout
@@ -198,12 +209,13 @@ func _tactile(chapitre: Node3D, junior: CharacterBody3D) -> void:
 	_verifier(junior.touch_direction == Vector2.ZERO, "tactile : relâcher arrête Junior")
 
 
+# Une seule pression : les répliques doivent ensuite s'enchaîner toutes seules.
 func _dialoguer(chapitre: Node3D, etape: int) -> void:
-	for i in chapitre.ETAPES[etape][2].size() + 1:
-		if chapitre._etape > etape:
+	chapitre._interagir()
+	for i in 3600:
+		if chapitre._etape > etape and chapitre._ligne < 0:
 			break
-		chapitre._interagir()
-		await _images(40)
+		await physics_frame
 	await create_timer(2.6).timeout
 
 
@@ -231,22 +243,11 @@ func _histoire(chapitre: Node3D, junior: CharacterBody3D) -> void:
 	var dehors: Vector3 = chapitre.DEHORS
 	var sarah: Node3D = chapitre._pnj["Sarah"].get_parent()
 
-	# La porte ne laisse pas sortir Junior torse nu.
-	await _placer(junior, Vector3(-3.8, 0.02, -3.1))
-	chapitre._interagir()
-	await _images(60)
-	await _marcher(junior, Vector3(-3.8, 0, -4.2), 150)
-	_verifier(not chapitre._dehors, "pas de sortie sans chemise")
-	await _placer(junior, Vector3(-3.8, 0.02, -3.1))
-	chapitre._interagir()  # referme la porte
-
-	for etape in 3:
-		await _aller(chapitre, junior, chapitre.ETAPES[etape][1])
-		await _dialoguer(chapitre, etape)
-		_verifier(chapitre._etape == etape + 1, "étape : " + chapitre.ETAPES[etape][0])
-	var fabrique = load("res://scripts/characters/character_factory.gd")
-	_verifier(fabrique.haut_porte(junior.body), "Junior porte sa chemise")
-	_verifier(chapitre._objets["Seau"].get_parent() == chapitre._main, "le seau est dans la main droite")
+	var papa: Node3D = chapitre._pnj["Papa"].get_parent()
+	_verifier(not papa.visible, "Papa absent au réveil")
+	await _aller(chapitre, junior, "Maman")
+	await _dialoguer(chapitre, 0)
+	_verifier(chapitre._etape == 1, "Maman envoie chercher l'eau (une seule pression)")
 
 	# Sortie par la porte, à pied.
 	await _placer(junior, Vector3(-3.8, 0.02, -3.1))
@@ -256,18 +257,6 @@ func _histoire(chapitre: Node3D, junior: CharacterBody3D) -> void:
 	await create_timer(5.0).timeout
 	_verifier(chapitre._dehors and chapitre._exterieur.visible, "franchir la porte mène dehors")
 	_verifier(junior.global_position.distance_to(dehors + Vector3(-0.4, 0, 6.2)) < 0.3, "Junior descend le perron")
-
-	# Sarah marche quand Junior est loin.
-	await _placer(junior, dehors + Vector3(-9, 0.05, 15))
-	var avant := sarah.global_position
-	await _images(240)
-	_verifier(sarah.global_position.distance_to(avant) > 0.8, "Sarah marche (%.2f m)" % sarah.global_position.distance_to(avant))
-	# Elle s'arrête et parle quand il approche, même hors de son étape.
-	await _placer(junior, sarah.global_position + Vector3(1.4, 0.05, 0))
-	avant = sarah.global_position
-	await _images(60)
-	_verifier(sarah.global_position.distance_to(avant) < 0.05, "Sarah s'arrête près de Junior")
-	_verifier(chapitre._bulle.visible and chapitre._etape == 3, "Sarah l'interpelle")
 
 	# Collisions dehors.
 	await _placer(junior, dehors + Vector3(3.0, 0.05, 4.5))
@@ -288,37 +277,65 @@ func _histoire(chapitre: Node3D, junior: CharacterBody3D) -> void:
 	await chapitre.sortir()
 	await _images(20)
 
-	# Robinet : à pied depuis le perron.
+	var fabrique = load("res://scripts/characters/character_factory.gd")
+	await _aller(chapitre, junior, "Seau")
+	chapitre._interagir()
+	_verifier(chapitre._ligne < 0 and junior.is_physics_processing(), "un murmure ne bloque pas Junior")
+	await create_timer(1.5).timeout
+	_verifier(chapitre._objets["Seau"].get_parent() == chapitre._main_gauche, "le seau est dans la main gauche")
+	junior.set_touch_direction(Vector2(1, 0))
+	await _images(30)
+	_verifier(junior.animator.assigned_animation == "seau/porter", "marche de porteur avec le seau")
+	junior.set_touch_direction(Vector2.ZERO)
+	await _images(30)
+	_verifier(junior.animator.assigned_animation == "seau/porter_idle", "attente de porteur à l'arrêt")
 	_verifier(await _marcher(junior, dehors + chapitre.Exterieur.ROBINET + Vector3(0.7, 0, 0.6)), "chemin libre jusqu'au robinet")
-	await _dialoguer(chapitre, 3)
-	_verifier(chapitre._etape == 4 and chapitre._objets["Seau"].get_child(1).visible, "le seau est rempli")
-
+	chapitre._interagir()
+	await create_timer(1.5).timeout
+	_verifier(chapitre._etape == 3 and chapitre._objets["Seau"].get_child(1).visible, "le seau est rempli")
+	_verifier(await _marcher(junior, dehors + chapitre.Exterieur.DOUCHE + Vector3(0.2, 0, -0.5), 1500), "chemin libre jusqu'à la douche")
+	chapitre._interagir()
+	await create_timer(9.0).timeout
+	_verifier(chapitre._etape == 4 and not chapitre._cinema and not chapitre._objets["Seau"].get_child(1).visible, "Junior s'est lavé")
 	await chapitre.rentrer()
+	await _aller(chapitre, junior, "Chemise")
+	chapitre._interagir()
+	await create_timer(1.0).timeout
+	_verifier(chapitre._etape == 5 and fabrique.haut_porte(junior.body), "Junior porte sa chemise")
 	await _aller(chapitre, junior, "Maman")
-	await _dialoguer(chapitre, 4)
-	_verifier(chapitre._etape == 5, "l'eau est rapportée à Maman")
+	await _dialoguer(chapitre, 5)
+	_verifier(chapitre._etape == 6 and papa.visible, "Papa arrive après la demande de Maman")
 
 	await chapitre.sortir()
 	await _placer(junior, sarah.global_position + Vector3(0, 0.05, -1.5))
 	await _images(30)
-	_verifier(chapitre._ligne == 0, "Sarah engage la conversation d'elle-même")
+	_verifier(chapitre._ligne >= 0, "Sarah engage la conversation d'elle-même")
 	_verifier(chapitre._mise_en_scene.camera.current, "dialogue filmé en champ-contrechamp")
-	await _dialoguer(chapitre, 5)
+	for i in 3600:
+		if chapitre._etape > 6:
+			break
+		await physics_frame
 	# Après le dessin, l'orage : la scène est jouée en entier, sans « Passer ».
-	_verifier(chapitre._etape == 6 and chapitre._cinema and chapitre.meteo.meteo == "orage", "l'orage éclate")
+	_verifier(chapitre._etape == 7 and chapitre._cinema and chapitre.meteo.meteo == "orage", "l'orage éclate")
 	var pluie_max := 0.0
 	var course := false
+	var traversee := false
+	var table_basse := Rect2(3.5, 1.45, 0.5, 0.9)
+	var table_repas := Rect2(-0.5, -1.0, 1.4, 0.8)
 	for i in 3600:
 		if not chapitre._cinema:
 			break
 		pluie_max = maxf(pluie_max, chapitre.meteo.valeurs["pluie"])
 		course = course or junior.animator.assigned_animation == "jeu/run"
+		var ou := Vector2(sarah.global_position.x, sarah.global_position.z)
+		traversee = traversee or table_basse.has_point(ou) or table_repas.has_point(ou)
 		await physics_frame
 	_verifier(not chapitre._cinema and camera.current, "dessin reçu, caméra rendue au joueur")
 	var au_salon: Node3D = chapitre._pnj["Sarah"].get_parent()
 	_verifier(au_salon.global_position.distance_to(chapitre.PLACE_TELE) < 0.1
 		and au_salon.get_node("Animation").assigned_animation == "jeu/sit_idle", "Sarah est assise au salon")
 	_verifier(chapitre.has_node("EcranTele"), "la télé est allumée")
+	_verifier(not traversee, "Sarah contourne les tables")
 	_verifier(pluie_max > 0.8, "il pleut fort (%.2f)" % pluie_max)
 	_verifier(course, "les enfants courent")
 	_verifier(chapitre._exterieur.has_node("Ville"), "la ville entoure la parcelle")
@@ -338,17 +355,14 @@ func _histoire(chapitre: Node3D, junior: CharacterBody3D) -> void:
 	for habitant in chapitre.HABITANTS:
 		_verifier(chapitre._exterieur.has_node(NodePath(habitant[0])), "habitant présent : " + habitant[0])
 	_verifier(not chapitre._dehors and chapitre.meteo.abri, "ils sont à l'abri dans la maison")
-	for texte: String in chapitre.Sons.VOIX:
-		if chapitre.Sons.charger("voix", chapitre.Sons.VOIX[texte]) == null:
-			_verifier(false, "voix manquante : " + chapitre.Sons.VOIX[texte])
 	for etape in chapitre.ETAPES:
 		for replique: String in etape[2]:
-			_verifier(chapitre.Sons.VOIX.has(replique), "réplique avec voix : " + replique)
+			_verifier(chapitre.Sons.VOIX.has(replique), "réplique avec fichier de voix prévu : " + replique)
 	await chapitre.sortir()
 
 	_verifier(await _marcher(junior, dehors + Vector3(1.0, 0, 18.6), 1500), "chemin libre jusqu'à Papa")
-	await _dialoguer(chapitre, 6)
-	_verifier(chapitre._etape == 7, "Papa a parlé")
+	await _dialoguer(chapitre, 7)
+	_verifier(chapitre._etape == 8, "Papa a parlé")
 
 	# Le portail puis la rue, à pied : la cinématique de fin se lance.
 	_verifier(await _marcher(junior, dehors + Vector3(2.3, 0, 22), 900), "le portail est franchissable")

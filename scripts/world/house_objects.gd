@@ -5,7 +5,9 @@ extends RefCounted
 const Interactif = preload("res://scripts/world/interactable.gd")
 
 const PORTE := Vector3(-3.8, 0, -4)
-const LIT := Vector3(3.8, 0.62, -2.4)
+const LIT := Vector3(7.2, 0.62, -2.4)
+const PORTE_CHAMBRE := Vector3(5.5, 0, -2.2)
+const PORTE_PARENTS := Vector3(5.5, 0, 0.0)
 const COMMODE := Vector3(-5.15, 0, -0.8)
 const RADIO := Vector3(0.5, 0.87, -0.6)
 const GOBELET := Vector3(-0.2, 0.81, -0.6)
@@ -14,6 +16,8 @@ var porte: Node3D
 var tiroir: Node3D
 var gobelet: Node3D
 var porte_ouverte := false
+var chambre_ouverte := false
+var toilettes_ouvertes := false
 var tiroir_ouvert := false
 var radio_allumee := false
 var porte_le_gobelet := false
@@ -29,6 +33,8 @@ func _init(chapitre: Node3D) -> void:
 
 func construire() -> void:
 	_porte()
+	_portes_chambres()
+	_toilettes()
 	_commode()
 	_radio()
 	_gobelet()
@@ -62,6 +68,44 @@ func _porte() -> void:
 		func() -> void:
 			porte_ouverte = not porte_ouverte
 			_chapitre.create_tween().tween_property(porte, "rotation:y", 1.7 if porte_ouverte else 0.0, 0.5))
+
+
+func _portes_chambres() -> void:
+	var enfants := _porte_interieure(PORTE_CHAMBRE)
+	Interactif.creer(_chapitre, PORTE_CHAMBRE,
+		func() -> String: return "E : fermer la porte" if chambre_ouverte else "E : ouvrir la porte",
+		func() -> void:
+			chambre_ouverte = not chambre_ouverte
+			_chapitre.create_tween().tween_property(enfants, "rotation:y", 1.6 if chambre_ouverte else 0.0, 0.5)
+			_chapitre._sons.jouer("porte"), 0.9)
+	_porte_interieure(PORTE_PARENTS)
+	Interactif.creer(_chapitre, PORTE_PARENTS,
+		func() -> String: return "E : la chambre des parents",
+		func() -> void: _chapitre.annoncer("Junior (tout bas) : Fermée… Pas touche à la chambre des parents !"), 0.9)
+
+
+# Renvoie la charnière ; le battant et sa collision la suivent.
+func _porte_interieure(place: Vector3) -> Node3D:
+	var charniere := Node3D.new()
+	charniere.position = place + Vector3(0, 0, -0.5)
+	_chapitre.add_child(charniere)
+	var battant := AnimatableBody3D.new()
+	battant.sync_to_physics = false
+	battant.position = Vector3(0, 1.05, 0.5)
+	charniere.add_child(battant)
+	var taille := Vector3(0.08, 2.1, 1.0)
+	_chapitre._forme(battant, taille)
+	_chapitre._visuel(battant, Vector3.ZERO, taille, Color("5c7486"))
+	_chapitre._visuel(battant, Vector3(-0.07, 0, 0.35), Vector3(0.05, 0.05, 0.12), Color("d9c27a"))
+	return charniere
+
+
+func _toilettes() -> void:
+	Interactif.creer(_chapitre, _chapitre.DEHORS + _chapitre.Exterieur.DOUCHE + Vector3(-1.7, 0, 0),
+		func() -> String: return "E : fermer les toilettes" if toilettes_ouvertes else "E : ouvrir les toilettes",
+		func() -> void:
+			toilettes_ouvertes = not toilettes_ouvertes
+			_chapitre._exterieur.ouvrir_toilettes(toilettes_ouvertes))
 
 
 func _commode() -> void:

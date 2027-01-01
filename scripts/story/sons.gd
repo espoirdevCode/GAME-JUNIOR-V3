@@ -5,50 +5,49 @@ extends Node
 const DOSSIER := "res://assets/audio/%s/%s.%s"
 # Réplique affichée -> fichier de voix.
 const VOIX := {
-	"Sarah : Junior, regarde le ciel… Il est devenu tout noir !": "orage_01",
-	"Junior : Pourtant, il faisait beau tout à l’heure.": "orage_02",
-	"Sarah : Aïe ! Tu as entendu ça ?": "orage_03",
+	"Maman : Te voilà enfin ! Va chercher de l’eau dehors pour te laver !": "l1_maman_01",
+	"Junior : Maintenant, Maman ?!": "l1_junior_01",
+	"Maman : Non, l’année prochaine ! Le seau est devant la porte, vite !": "l1_maman_02",
+	"Junior (tout bas) : Vide, évidemment…": "l1_junior_02",
+	"Junior (tout bas) : Allez, coule ! Je vais être en retard !": "l1_junior_03",
+	"Junior (tout bas) : Aïe aïe aïe ! Elle est glacée !": "l1_junior_04",
+	"Junior (tout bas) : Voilà. Propre… et beau, en plus !": "l1_junior_05",
+	"Maman : Ah ! Là, tu ressembles à un élève !": "l1_maman_03",
+	"Junior : J’ai toujours été beau, Maman !": "l1_junior_06",
+	"Maman : C’est ça ! Ta sœur t’attend dans la cour !": "l1_maman_04",
+	"Maman : Et après, va au portail : ton père veut te voir !": "l1_maman_05",
+	"Sarah : Grand frère ! Regarde mon dessin, c’est nous quatre !": "l1_sarah_01",
+	"Junior : Wouah ! Mais pourquoi je suis aussi grand ?": "l1_junior_07",
+	"Sarah : Parce que tu es mon grand frère ! Tu m’aides ce soir ?": "l1_sarah_02",
+	"Junior : Oui, promis !": "l1_junior_08",
+	"Papa : Junior ! Approche. Tiens, pour le transport.": "l1_papa_01",
+	"Junior : Merci, Papa !": "l1_junior_09",
+	"Papa : Cette année, ta place, il faudra la mériter !": "l1_papa_02",
+	"Papa : Et choisis bien tes amis.": "etape6_04_papa",
+	"Maman : Junior, réveille-toi ! Tu dois aller à l’école !!!": "l1_maman_06",
+	"Junior : Je suis déjà réveillé !!!": "l1_junior_10",
+	"Voisin : Eh, Junior ! Bien dormi ?!": "l1_voisin_01",
+	"Voisine : Dis bonjour à ta maman !": "l1_voisine_01",
+	"Brice : Junior ! Foot après les cours, hein !": "l1_brice_01",
+	"Tonton Paul : File à l’école, champion !": "l1_tonton_paul_01",
+	"Tata Mado : Hé ! Comme tu as grandi, toi !": "l1_tata_mado_01",
+	"Grâce : Elle est où, Sarah ?": "l1_grace_01",
+	"Sarah : Grand frère ! Regarde le ciel, il est tout noir !": "l1_sarah_03",
+	"Junior : Quoi ?! Il faisait beau il y a deux minutes !": "l1_junior_11",
+	"Sarah : Aaah ! Tu as entendu ça ?!": "l1_sarah_04",
 	"Junior : C’est l’orage ! Il arrive sur nous !": "orage_04",
-	"Maman : Junior ! Sarah ! Rentrez vite, il va pleuvoir !": "orage_05",
+	"Maman : Les enfants ! Rentrez vite, il va pleuvoir !!!": "l1_maman_07",
 	"Sarah : Ça y est, ça tombe !": "orage_06",
 	"Junior : Cours, Sarah ! À la maison !": "orage_07",
 	"Sarah : Attends-moi !": "orage_08",
-	"Maman : Regardez-moi ça, vous êtes trempés ! Venez vous sécher.": "orage_09",
-	"Junior : On a couru aussi vite qu’on a pu, maman.": "orage_10",
-	"Voisin : Bonjour Junior ! Ça va chez vous ?": "pnj_voisin",
-	"Voisine : Salue ta maman de ma part.": "pnj_voisine",
-	"Brice : Junior ! On joue au foot tout à l’heure ?": "pnj_brice",
-	"Tonton Paul : L’école d’abord, mon petit.": "pnj_paul",
-	"Tata Mado : Comme tu as grandi !": "pnj_mado",
-	"Grâce : Sarah est à la maison ?": "pnj_grace",
-	"Maman : Junior ! Debout, ou je viens avec le seau d’eau !": "etape0_01_maman",
-	"Junior : Je suis debout !": "etape0_02_junior",
-	"Maman : Ta chemise est à l’envers, monsieur le savant.": "etape1_01_maman",
-	"Junior : C’est la mode, Maman.": "etape1_02_junior",
-	"Maman : La mode va aller me chercher de l’eau.": "etape1_03_maman",
-	"Junior : Toujours moi…": "etape2_01_junior",
-	"Junior : Plus vite, l’eau… l’école ne va pas m’attendre.": "etape3_01_junior",
-	"Maman : Merci, mon fils.": "etape4_01_maman",
-	"Maman : Va voir ta sœur dans la cour, elle t’attend. Et ton père est au portail.": "etape4_02_maman",
-	"Sarah : Grand frère, regarde ! C’est nous quatre.": "etape5_01_sarah",
-	"Junior : Pourquoi je suis si grand ?": "etape5_02_junior",
-	"Sarah : Parce que tu es mon grand frère. Tu m’aides ce soir ?": "etape5_03_sarah",
-	"Junior : Promis.": "etape5_04_junior",
-	"Papa : Tiens, pour le transport.": "etape6_01_papa",
-	"Junior : Merci, Papa.": "etape6_02_junior",
-	"Papa : Cette année, ta place se mérite.": "etape6_03_papa",
-	"Papa : Et choisis bien tes amis.": "etape6_04_papa",
+	"Maman : Regardez-moi ça ! Trempés comme des poissons !": "l1_maman_08",
+	"Junior : Mais on a couru, Maman !": "l1_junior_12",
+	"Junior (tout bas) : Choisir mes amis… Je ne suis plus un bébé !": "l1_junior_13",
 	"Sarah : Grand frère ! Regarde-moi !": "appel_01_sarah",
 	"Sarah : Tu joues avec moi ?": "appel_02_sarah",
 	"Sarah : Maman te cherche !": "appel_03_sarah",
 	"Sarah : J’ai fait un dessin… après !": "appel_04_sarah",
-	"Brazzaville, 7 heures du matin. Le coq chante.": "intro_01_narrateur",
-	"La maison s’éveille.": "intro_02_narrateur",
-	"Junior : Je suis debout, je suis debout…": "intro_03_junior",
-	"Junior : Choisir ses amis… comme si c’était si facile.": "fin_01_junior",
-	"Junior : Pas sans ma chemise !": "porte_01_junior",
 	"Junior : Mes vieux cahiers d’école.": "tiroir_01_junior",
-	"La pluie se calme.": "orage_11_narrateur",
 }
 
 var _voix := AudioStreamPlayer.new()
@@ -78,7 +77,9 @@ func dire(texte: String) -> float:
 		return 0.0
 	var flux := charger("voix", VOIX[texte])
 	if flux == null:
+		_voix.stop()  # pas encore enregistrée : sous-titre seul
 		return 0.0
+	_voix.volume_db = -9.0 if texte.begins_with("Junior (tout bas)") else 0.0
 	if _voix.stream != flux or not _voix.playing:
 		_voix.stream = flux
 		_voix.play()
@@ -120,7 +121,7 @@ func actualiser(dehors: bool, pluie: float, radio: bool, animation: String, port
 	_boucle("pluie_boucle", pluie > 0.05, linear_to_db(maxf(pluie, 0.05)) - (0.0 if dehors else 14.0))
 	_boucle("radio_boucle", radio and not dehors, -10.0)
 	var allure := ""
-	if animation == "jeu/walk":
+	if animation in ["jeu/walk", "seau/porter"]:
 		allure = "pas_marche_boucle"
 	elif animation in ["jeu/run", "jeu/sprint"]:
 		allure = "pas_course_boucle"
