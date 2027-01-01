@@ -19,13 +19,24 @@ const ALIAS := {
 
 const MIXAMO := "res://assets/Characters/Mixamo/animations.res"
 
+# Une seule posture d'attente pour tout le monde : celle de Junior.
+const ATTENTE := "idle_h"
+
 static var _librairie: AnimationLibrary
 static var _mixamo := {}  # style -> librairie
 
 
 # "ual" : librairie d'origine. "mixamo_f" / "mixamo_h" : la même, avec les clips
 # Mixamo des femmes ou des hommes à la place de ceux qu'ils couvrent.
+# "quartier" : la librairie d'origine avec l'attente de Junior (habitants).
 static func librairie(style := "ual") -> AnimationLibrary:
+	if style == "quartier":
+		if not _mixamo.has(style):
+			var voisins: AnimationLibrary = librairie().duplicate()
+			voisins.remove_animation("idle")
+			voisins.add_animation("idle", (load(MIXAMO) as AnimationLibrary).get_animation(ATTENTE))
+			_mixamo[style] = voisins
+		return _mixamo[style]
 	if style != "ual":
 		if not _mixamo.has(style):
 			var resultat := AnimationLibrary.new()
@@ -43,6 +54,8 @@ static func librairie(style := "ual") -> AnimationLibrary:
 				if resultat.has_animation(nom):
 					resultat.remove_animation(nom)
 				resultat.add_animation(nom, clips.get_animation(clip))
+			resultat.remove_animation("idle")
+			resultat.add_animation("idle", clips.get_animation(ATTENTE))
 			_mixamo[style] = resultat
 		return _mixamo[style]
 	if _librairie != null:

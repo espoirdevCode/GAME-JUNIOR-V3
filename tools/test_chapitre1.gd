@@ -55,6 +55,18 @@ func _lancer() -> void:
 		_verifier(tete.y > main.y and main.y > pied.y and pied.y < 0.35, nom + " : debout et à l'endroit")
 		lecteur.play(courante)
 
+	var attente: Animation = junior.animator.get_animation("jeu/idle")
+	for lecteur: AnimationPlayer in get_nodes_in_group("personnages_animes"):
+		_verifier(lecteur.get_animation("jeu/idle") == attente, String(lecteur.get_parent().name) + " : même attente que Junior")
+	await _quartier(chapitre)
+	var plantes := 0
+	for lot: MultiMeshInstance3D in chapitre._exterieur.vegetation.get_children():
+		plantes += lot.multimesh.instance_count
+	_verifier(plantes > 500, "la végétation est plantée (%d éléments)" % plantes)
+	var env: Environment = chapitre.ciel.environment
+	_verifier(env.fog_enabled and env.fog_depth_end < chapitre.meteo._brume.mesh.get_aabb().size.x / 2.0,
+		"le brouillard noie tout avant la ceinture de brume (%.0f m)" % env.fog_depth_end)
+
 	await _histoire(chapitre, junior)
 	chapitre.queue_free()
 	await _images(5)
@@ -111,9 +123,109 @@ func _lancer() -> void:
 
 	await _objets(chapitre, junior)
 	await _tactile(chapitre, junior)
+	chapitre.queue_free()
+	await _images(5)
+	await _choix_du_seau([1, 0])
+	await _choix_du_seau([1, 1])
+	await _suivre_sarah()
 
 	print("Échecs : ", _echecs)
 	quit(1 if _echecs > 0 else 0)
+
+
+func _quartier(chapitre: Node3D) -> void:
+	var depart := {}
+	for h: Array in chapitre.HABITANTS:
+		var modele: Node3D = chapitre._exterieur.get_node(NodePath(h[0]))
+		depart[h[0]] = modele.position
+		var lecteur: AnimationPlayer = modele.get_node("Animation")
+		if h[3].is_empty():
+			_verifier(lecteur.assigned_animation == "jeu/" + h[5], "%s est occupé (%s)" % [h[0], h[5]])
+	await _images(600)
+	for h: Array in chapitre.HABITANTS:
+		var ecart: float = (chapitre._exterieur.get_node(NodePath(h[0])) as Node3D).position.distance_to(depart[h[0]])
+		if h[3].is_empty():
+			_verifier(ecart < 0.05, h[0] + " reste à sa place")
+		else:
+			_verifier(ecart > 3.0, "%s se déplace (%.1f m)" % [h[0], ecart])
+
+
+func _neuf() -> Node3D:
+	var chapitre: Node3D = load("res://scenes/chapitre1.tscn").instantiate()
+	root.add_child(chapitre)
+	await _images(5)
+	chapitre._mise_en_scene.passer = true
+	await _images(40)
+	return chapitre
+
+
+# Refuser le seau, puis s'excuser (0) ou se défendre (1).
+func _choix_du_seau(reponses: Array) -> void:
+	var excuse: bool = reponses[1] == 0
+	var chapitre := await _neuf()
+	var junior: CharacterBody3D = chapitre._junior
+	var papa: Node3D = chapitre._pnj["Papa"].get_parent()
+	await _aller(chapitre, junior, "Maman")
+	chapitre._interagir()
+	var vu_papa := false
+	for i in 6000:
+		if chapitre._choix.ouvert and not reponses.is_empty():
+			chapitre._choix.repondre(reponses.pop_front())
+		vu_papa = vu_papa or papa.visible
+		if reponses.is_empty() and chapitre._ligne < 0:
+			break
+		var fini := false
+		for bouton: Button in chapitre.find_children("*", "Button", true, false):
+			fini = fini or bouton.text == "Rejouer la partie"
+		if fini:
+			break
+		await physics_frame
+	_verifier(vu_papa, "refus : Maman appelle Papa")
+	if excuse:
+		_verifier(chapitre._etape == 1 and not chapitre._cinema and not papa.visible, "excuses : l'histoire continue, Papa repart")
+		_verifier(chapitre._jauges.famille == 40 and chapitre._jauges.reputation == 55, "excuses : jauges")
+		_verifier(junior.is_physics_processing(), "excuses : Junior peut bouger")
+	else:
+		var rejouer := false
+		for bouton: Button in chapitre.find_children("*", "Button", true, false):
+			rejouer = rejouer or bouton.text == "Rejouer la partie"
+		_verifier(rejouer and chapitre._cinema and chapitre._etape == 0, "se défendre : partie terminée avec « Rejouer la partie »")
+		chapitre._interagir()
+		_verifier(chapitre._ligne >= 0 or chapitre._etape == 0, "plus rien ne répond après la fin")
+	chapitre.queue_free()
+	await _images(5)
+
+
+func _suivre_sarah() -> void:
+	var chapitre := await _neuf()
+	var junior: CharacterBody3D = chapitre._junior
+	var sarah: Node3D = chapitre._pnj["Sarah"].get_parent()
+	chapitre._etape = chapitre.ETAPES.size()
+	chapitre._pnj["Sarah"].set_physics_process(false)
+	sarah.global_position = chapitre.PLACE_TELE
+	chapitre._suivi.activer()
+	chapitre._maison.porte_ouverte = false
+	await _placer(junior, Vector3(4.3, 0.05, 3.1))
+	chapitre._jauges.changer(-20, 0)
+	chapitre._suivi._demander()
+	_verifier(not chapitre._suivi.suit, "Famille basse : Sarah refuse de suivre")
+	chapitre._jauges.changer(40, 0)
+	chapitre._suivi._demander()
+	_verifier(chapitre._suivi.suit, "Famille haute : Sarah accepte de suivre")
+	await _marcher(junior, Vector3(1.8, 0, 2.6))
+	await _marcher(junior, Vector3(-2.5, 0, 2.2))
+	await _images(240)
+	var ecart := sarah.global_position.distance_to(junior.global_position)
+	_verifier(ecart < 1.8, "Sarah suit Junior dans la maison (%.2f m)" % ecart)
+	await chapitre.sortir()
+	await _images(120)
+	_verifier(sarah.global_position.distance_to(junior.global_position) < 2.5, "Sarah suit Junior dehors")
+	chapitre._suivi._demander()
+	var la := sarah.global_position
+	await _marcher(junior, chapitre.DEHORS + Vector3(3.0, 0, 9.0))
+	_verifier(sarah.global_position.distance_to(la) < 0.05, "Sarah reste quand on le lui demande")
+	chapitre.queue_free()
+	await _images(5)
 
 
 func _pousser(junior: CharacterBody3D, depart: Vector3, direction: Vector2, duree: int) -> void:
@@ -210,11 +322,13 @@ func _tactile(chapitre: Node3D, junior: CharacterBody3D) -> void:
 
 
 # Une seule pression : les répliques doivent ensuite s'enchaîner toutes seules.
-func _dialoguer(chapitre: Node3D, etape: int) -> void:
+func _dialoguer(chapitre: Node3D, etape: int, reponses: Array = []) -> void:
 	chapitre._interagir()
 	for i in 3600:
 		if chapitre._etape > etape and chapitre._ligne < 0:
 			break
+		if chapitre._choix.ouvert and not reponses.is_empty():
+			chapitre._choix.repondre(reponses.pop_front())
 		await physics_frame
 	await create_timer(2.6).timeout
 
@@ -246,8 +360,9 @@ func _histoire(chapitre: Node3D, junior: CharacterBody3D) -> void:
 	var papa: Node3D = chapitre._pnj["Papa"].get_parent()
 	_verifier(not papa.visible, "Papa absent au réveil")
 	await _aller(chapitre, junior, "Maman")
-	await _dialoguer(chapitre, 0)
+	await _dialoguer(chapitre, 0, [0])
 	_verifier(chapitre._etape == 1, "Maman envoie chercher l'eau (une seule pression)")
+	_verifier(chapitre._jauges.famille == 60 and chapitre._jauges.reputation == 45, "obéir : Famille monte, Réputation baisse")
 
 	# Sortie par la porte, à pied.
 	await _placer(junior, Vector3(-3.8, 0.02, -3.1))
@@ -314,6 +429,10 @@ func _histoire(chapitre: Node3D, junior: CharacterBody3D) -> void:
 	for i in 3600:
 		if chapitre._etape > 6:
 			break
+		if chapitre._choix.ouvert:
+			chapitre._interagir()  # E ne choisit pas à la place du joueur
+			_verifier(chapitre._choix.ouvert, "le choix attend le joueur")
+			chapitre._choix.repondre(0)
 		await physics_frame
 	# Après le dessin, l'orage : la scène est jouée en entier, sans « Passer ».
 	_verifier(chapitre._etape == 7 and chapitre._cinema and chapitre.meteo.meteo == "orage", "l'orage éclate")
@@ -355,9 +474,20 @@ func _histoire(chapitre: Node3D, junior: CharacterBody3D) -> void:
 	for habitant in chapitre.HABITANTS:
 		_verifier(chapitre._exterieur.has_node(NodePath(habitant[0])), "habitant présent : " + habitant[0])
 	_verifier(not chapitre._dehors and chapitre.meteo.abri, "ils sont à l'abri dans la maison")
+	var textes: Array = chapitre._dispute.DEBUT + chapitre._dispute.GRONDE
+	var a_lire: Array = [chapitre._dispute.CHOIX]
 	for etape in chapitre.ETAPES:
-		for replique: String in etape[2]:
-			_verifier(chapitre.Sons.VOIX.has(replique), "réplique avec fichier de voix prévu : " + replique)
+		a_lire.append_array(etape[2])
+	while not a_lire.is_empty():
+		var element: Variant = a_lire.pop_front()
+		if element is String:
+			textes.append(element)
+			continue
+		textes.append(element["question"])
+		for option: Dictionary in element["options"]:
+			a_lire.append_array(option.get("suite", []))
+	for replique: String in textes:
+		_verifier(chapitre.Sons.VOIX.has(replique), "réplique avec fichier de voix prévu : " + replique)
 	await chapitre.sortir()
 
 	_verifier(await _marcher(junior, dehors + Vector3(1.0, 0, 18.6), 1500), "chemin libre jusqu'à Papa")

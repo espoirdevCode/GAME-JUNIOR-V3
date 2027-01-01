@@ -6,13 +6,13 @@ signal meteo_changee(nom: String)
 
 const Eclairs = preload("res://scripts/environment/lightning_controller.gd")
 
-# nuages (cumulus, cirrus), brouillard, soleil, ciel, pluie (0..1), vent (m/s)
+# nuages (cumulus, cirrus), vue (distance en m où tout est noyé), soleil, ciel, pluie (0..1), vent (m/s)
 const PROFILS := {
-	"beau": {"cumulus": 0.25, "cirrus": 0.35, "brouillard": 0.0, "soleil": 1.0, "ciel": 1.0, "pluie": 0.0, "vent": 1.0},
-	"nuageux": {"cumulus": 0.7, "cirrus": 0.8, "brouillard": 0.002, "soleil": 0.55, "ciel": 0.75, "pluie": 0.0, "vent": 3.0},
-	"pluie": {"cumulus": 0.85, "cirrus": 1.2, "brouillard": 0.015, "soleil": 0.3, "ciel": 0.55, "pluie": 0.55, "vent": 4.0},
-	"orage": {"cumulus": 1.0, "cirrus": 1.8, "brouillard": 0.025, "soleil": 0.25, "ciel": 0.5, "pluie": 1.0, "vent": 9.0},
-	"brouillard": {"cumulus": 0.5, "cirrus": 0.6, "brouillard": 0.09, "soleil": 0.45, "ciel": 0.8, "pluie": 0.0, "vent": 0.5},
+	"beau": {"cumulus": 0.25, "cirrus": 0.35, "vue": 125.0, "soleil": 1.0, "ciel": 1.0, "pluie": 0.0, "vent": 1.0},
+	"nuageux": {"cumulus": 0.7, "cirrus": 0.8, "vue": 110.0, "soleil": 0.55, "ciel": 0.75, "pluie": 0.0, "vent": 3.0},
+	"pluie": {"cumulus": 0.85, "cirrus": 1.2, "vue": 75.0, "soleil": 0.3, "ciel": 0.55, "pluie": 0.55, "vent": 4.0},
+	"orage": {"cumulus": 1.0, "cirrus": 1.8, "vue": 60.0, "soleil": 0.25, "ciel": 0.5, "pluie": 1.0, "vent": 9.0},
+	"brouillard": {"cumulus": 0.5, "cirrus": 0.6, "vue": 35.0, "soleil": 0.45, "ciel": 0.8, "pluie": 0.0, "vent": 0.5},
 }
 # Poids du tirage automatique depuis chaque état (enchaînements plausibles).
 const SUITES := {
@@ -38,15 +38,21 @@ var _attente := 0.0
 var _pluie: CPUParticles3D
 var _matiere_pluie: StandardMaterial3D
 var _eclairs: Node3D
+var _brume: MeshInstance3D  # ceinture à l'horizon : ni vide ni coupure au loin
+var _matiere_brume: StandardMaterial3D
 
 
 func _ready() -> void:
 	_creer_pluie()
+	_creer_brume()
 	_eclairs = Eclairs.new()
 	add_child(_eclairs)
 	_depart = valeurs.duplicate()
 	ciel.fog_enabled = false
 	ciel.environment.fog_enabled = true
+	ciel.environment.fog_mode = Environment.FOG_MODE_DEPTH
+	ciel.environment.fog_density = 1.0
+	ciel.environment.fog_aerial_perspective = 0.0
 	_appliquer()
 
 
@@ -78,8 +84,12 @@ func _process(delta: float) -> void:
 		_appliquer()
 	_eclairs.actif = meteo == "orage" and valeurs["pluie"] > 0.8
 	# Brouillard natif : celui de Sky3D est invisible à l'échelle d'une cour.
-	ciel.environment.fog_light_color = Color(0.6, 0.63, 0.66) if ciel.is_day() else Color(0.05, 0.06, 0.09)
+	var teinte := Color(0.74, 0.68, 0.64) if ciel.is_day() else Color(0.05, 0.06, 0.09)
+	ciel.environment.fog_light_color = teinte
+	_matiere_brume.albedo_color = teinte
 	var camera := get_viewport().get_camera_3d()
+	if camera:
+		_brume.global_position = camera.global_position
 	_pluie.visible = _pluie.emitting and not abri
 	if camera:  # la pluie suit la caméra : peu de particules suffisent
 		_pluie.global_position = camera.global_position + Vector3(0, 6, 0) - camera.global_basis.z * 5.0
@@ -88,8 +98,11 @@ func _process(delta: float) -> void:
 func _appliquer() -> void:
 	ciel.sky.cumulus_coverage = valeurs["cumulus"]
 	ciel.sky.cirrus_coverage = valeurs["cirrus"]
-	ciel.environment.fog_density = valeurs["brouillard"]
-	ciel.environment.fog_sky_affect = minf(valeurs["brouillard"] * 8.0, 0.8)
+	var vue: float = valeurs["vue"]
+	ciel.environment.fog_depth_begin = vue * 0.3
+	ciel.environment.fog_depth_end = vue
+	# Par beau temps le ciel reste bleu ; il se voile quand la vue baisse.
+	ciel.environment.fog_sky_affect = clampf((110.0 - vue) / 90.0, 0.0, 0.85)
 	ciel.sun_energy = valeurs["soleil"]
 	ciel.skydome_energy = valeurs["ciel"]
 	ciel.wind_speed = valeurs["vent"]
@@ -123,3 +136,44 @@ func _creer_pluie() -> void:
 	_pluie.initial_velocity_max = 13.0
 	_pluie.emitting = false
 	add_child(_pluie)
+
+
+# Un anneau de brume autour de la caméra, opaque sous l'horizon et qui s'efface
+# vers le haut. Il est plus loin que la distance de vue, donc rien ne le traverse.
+func _creer_brume() -> void:
+	const RAYON := 135.0
+	const COTES := 32
+	# [hauteur par rapport à l'œil, opacité]
+	const ANNEAUX := [[-80.0, 1.0], [0.0, 1.0], [5.0, 0.85], [14.0, 0.35], [30.0, 0.0]]
+	var sommets := PackedVector3Array()
+	var couleurs := PackedColorArray()
+	var indices := PackedInt32Array()
+	for anneau: Array in ANNEAUX:
+		for i in COTES + 1:
+			var a := TAU * i / COTES
+			sommets.append(Vector3(cos(a) * RAYON, anneau[0], sin(a) * RAYON))
+			couleurs.append(Color(1, 1, 1, anneau[1]))
+	for j in ANNEAUX.size() - 1:
+		for i in COTES:
+			var bas := j * (COTES + 1) + i
+			var haut := bas + COTES + 1
+			indices.append_array([bas, bas + 1, haut, bas + 1, haut + 1, haut])
+	var tableaux := []
+	tableaux.resize(Mesh.ARRAY_MAX)
+	tableaux[Mesh.ARRAY_VERTEX] = sommets
+	tableaux[Mesh.ARRAY_COLOR] = couleurs
+	tableaux[Mesh.ARRAY_INDEX] = indices
+	var maillage := ArrayMesh.new()
+	maillage.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, tableaux)
+	_matiere_brume = StandardMaterial3D.new()
+	_matiere_brume.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	_matiere_brume.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	_matiere_brume.vertex_color_use_as_albedo = true
+	_matiere_brume.cull_mode = BaseMaterial3D.CULL_DISABLED
+	_matiere_brume.disable_fog = true
+	_matiere_brume.render_priority = -1  # avant la pluie
+	_brume = MeshInstance3D.new()
+	_brume.mesh = maillage
+	_brume.material_override = _matiere_brume
+	_brume.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(_brume)

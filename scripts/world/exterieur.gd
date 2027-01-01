@@ -3,6 +3,9 @@
 extends Node3D
 
 const PhysicsFactory = preload("res://scripts/physics/physics_factory.gd")
+const Vegetation = preload("res://scripts/world/vegetation.gd")
+const MAISONS := [Vector3(-26, 0, 36), Vector3(-13, 0, 37), Vector3(2, 0, 37.5), Vector3(17, 0, 36), Vector3(30, 0, 37),
+	Vector3(-27, 0, 10), Vector3(-27, 0, -10), Vector3(29, 0, 8), Vector3(29, 0, -12), Vector3(-6, 0, -28), Vector3(12, 0, -28)]
 const MAISON := "res://assets/environment/maison/maison.scn"
 const TEXTURE := "res://assets/environment/maison/textures/%s.jpg"
 
@@ -12,6 +15,7 @@ const DOUCHE := Vector3(-8.2, 0, 12.0)  # devant la porte de la douche
 
 var _porte_douche: Node3D
 var _porte_toilettes: Node3D
+var vegetation: Vegetation
 
 var _matieres := {}
 
@@ -25,6 +29,7 @@ func _ready() -> void:
 	_sanitaires()
 	_vegetation()
 	_voisins()
+	vegetation.construire.call_deferred()  # après les arbres plantés par la ville
 
 
 func _collisions_maison() -> void:
@@ -149,65 +154,83 @@ func ouvrir_toilettes(ouverte: bool) -> void:
 
 
 func _vegetation() -> void:
+	vegetation = Vegetation.new()
+	vegetation.name = "Vegetation"
+	add_child(vegetation)
 	for place in [Vector3(12, 0, 6), Vector3(-12, 0, 8), Vector3(-3, 0, -15.5), Vector3(15, 0, -15), Vector3(-14, 0, -8)]:
 		_manguier(place)
 	for place in [Vector3(-9, 0, 19), Vector3(12, 0, 19), Vector3(17, 0, 2), Vector3(-15, 0, 18)]:
 		_palmier(place)
 	for place in [Vector3(-15, 0, -16), Vector3(-13.5, 0, -16.5), Vector3(17, 0, -8), Vector3(16.5, 0, -6.3), Vector3(-16, 0, 13)]:
 		_bananier(place)
-	var graine := RandomNumberGenerator.new()
-	graine.seed = 1960  # toujours les mêmes buissons
-	for centre in [Vector3(-11.5, 0, 8), Vector3(11.7, 0, 6), Vector3(-3, 0, -15.5), Vector3(15, 0, -15)]:
-		for i in 6:
-			var ecart := Vector3(graine.randf_range(-1.6, 1.6), 0.18, graine.randf_range(-1.6, 1.6))
-			_feuillage(centre + ecart, graine.randf_range(0.2, 0.38), "3f7a32")
-			_feuillage(centre + ecart + Vector3(0.1, 0.25, 0), 0.07, ["d6548a", "e85d2a", "e8c21f"][i % 3])
+	# La cour : haies le long de la clôture, massifs au pied des arbres, herbe.
+	for bande in [Rect2(-17.7, -19.6, 1.2, 42), Rect2(18.5, -19.6, 1.2, 42), Rect2(-17.5, -19.7, 36.5, 1.2),
+			Rect2(-17.5, 21.6, 15, 1.1), Rect2(5, 21.6, 14, 1.1)]:
+		var metres := int(maxf(bande.size.x, bande.size.y))
+		vegetation.semer("buisson", bande, metres / 3)
+		vegetation.semer("fleur", bande, metres / 4)
+		vegetation.semer("herbe", bande, metres)
+	for centre in [Vector2(-11.5, 8), Vector2(11.7, 6), Vector2(-3, -15.5), Vector2(15, -15)]:
+		var massif := Rect2(centre - Vector2.ONE * 1.6, Vector2.ONE * 3.2)
+		vegetation.semer("plante", massif, 5)
+		vegetation.semer("fleur", massif, 5)
+		vegetation.semer("herbe", massif, 10)
+	vegetation.semer("herbe", Rect2(-17, -19, 35, 41), 220)
+	_alentours()
+
+
+# Autour de la parcelle : plus de terre nue jusqu'à l'horizon.
+func _alentours() -> void:
+	var maisons: Array[Rect2] = [Rect2(-19, -21, 40, 45)]  # la parcelle, déjà plantée
+	for p: Vector3 in MAISONS:
+		maisons.append(Rect2(p.x - 4.8, p.z - 4.8, 9.6, 9.6))
+	# Le long de la rue et des ruelles.
+	for bande in [Rect2(-60, 31.8, 120, 2), Rect2(-60, 22, 40, 1.4), Rect2(22, 22, 40, 1.4),
+			Rect2(-24.5, 31, 2.4, 12), Rect2(12.2, 31, 2.4, 12), Rect2(-95, 41.5, 190, 2.2)]:
+		vegetation.semer("herbe", bande, int(bande.size.x * bande.size.y / 3.0), maisons)
+		vegetation.semer("buisson", bande, int(bande.size.x / 6.0), maisons)
+	# Les terrains vagues : arbres (avec leur tronc solide), buissons et herbe.
+	for zone in [Rect2(-96, -32, 75, 53), Rect2(23, -32, 73, 53), Rect2(-20, -32, 42, 9),
+			Rect2(-96, 32, 190, 10), Rect2(-96, 58, 30, 70), Rect2(48, 58, 48, 22), Rect2(-60, 96, 150, 38)]:
+		var hectare: float = zone.size.x * zone.size.y
+		for place in vegetation.semer("arbre", zone, int(hectare / 220.0), maisons):
+			_tronc(place, 2.8, 0.45)
+		for place in vegetation.semer("palmier", zone, int(hectare / 700.0), maisons):
+			_tronc(place, 4.8, 0.35)
+		vegetation.semer("buisson", zone, int(hectare / 130.0), maisons)
+		vegetation.semer("herbe", zone, int(hectare / 22.0), maisons)
+
+
+func _tronc(place: Vector3, hauteur: float, largeur: float) -> void:
+	_solide(place + Vector3(0, hauteur / 2.0, 0), Vector3(largeur, hauteur, largeur), 2)
 
 
 func _manguier(place: Vector3) -> void:
-	_cylindre(place + Vector3(0, 1.4, 0), 0.22, 2.8, _matiere("8a6a50", "ecorce", 1.0))
-	_solide(place + Vector3(0, 1.4, 0), Vector3(0.45, 2.8, 0.45), 2)
-	for boule in [[Vector3(0, 3.6, 0), 1.7, "2f6b2a"], [Vector3(1.1, 3.1, 0.4), 1.1, "3f7a32"],
-			[Vector3(-1.0, 3.2, -0.5), 1.2, "376f2e"], [Vector3(0.2, 4.6, -0.3), 1.0, "4a8a38"]]:
-		_feuillage(place + boule[0], boule[1], boule[2])
+	vegetation.planter("arbre", place)
+	_tronc(place, 2.8, 0.45)
 
 
 func _palmier(place: Vector3) -> void:
-	_cylindre(place + Vector3(0, 2.4, 0), 0.16, 4.8, _matiere("9a7a58", "ecorce", 0.7))
-	_solide(place + Vector3(0, 2.4, 0), Vector3(0.35, 4.8, 0.35), 2)
-	for i in 8:
-		var pivot := Node3D.new()
-		pivot.position = place + Vector3(0, 4.8, 0)
-		pivot.rotation = Vector3(0, TAU * i / 8.0, 0)
-		add_child(pivot)
-		_feuille(pivot, Vector3(0, 0.1, 0.9), Vector3(0.55, 0.04, 1.8), -0.15)
-		_feuille(pivot, Vector3(0, -0.25, 2.2), Vector3(0.38, 0.04, 1.1), 0.5)
+	vegetation.planter("palmier", place)
+	_tronc(place, 4.8, 0.35)
 
 
 func _bananier(place: Vector3) -> void:
-	_cylindre(place + Vector3(0, 0.9, 0), 0.12, 1.8, _matiere("7a9a4a"))
-	_solide(place + Vector3(0, 0.9, 0), Vector3(0.3, 1.8, 0.3), 2)
-	for i in 6:
-		var pivot := Node3D.new()
-		pivot.position = place + Vector3(0, 1.7, 0)
-		pivot.rotation = Vector3(0, TAU * i / 6.0 + 0.4, 0)
-		add_child(pivot)
-		_feuille(pivot, Vector3(0, 0.3, 0.6), Vector3(0.6, 0.03, 1.3), -0.45)
+	vegetation.planter("petit_palmier", place)
+	_tronc(place, 1.8, 0.3)
 
 
 # Les maisons des voisins : soubassement, véranda, volets, toit débordant et,
 # côté rue, un muret avec son ouverture.
 func _voisins() -> void:
 	var teintes := ["c9a06a", "8fb0b8", "d8c8a0", "b87a5a", "a8b890"]
-	var places := [Vector3(-26, 0, 36), Vector3(-13, 0, 37), Vector3(2, 0, 37.5), Vector3(17, 0, 36), Vector3(30, 0, 37),
-		Vector3(-27, 0, 10), Vector3(-27, 0, -10), Vector3(29, 0, 8), Vector3(29, 0, -12), Vector3(-6, 0, -28), Vector3(12, 0, -28)]
 	var socle := _matiere("8a7a68", "crepi", 2.0)
 	var bois := _matiere("4a2d18")
 	var cadre := _matiere("efe6d2")
 	var volet := _matiere("2f5d8a")
 	var poteau := _matiere("6b4a32")
-	for i in places.size():
-		var p: Vector3 = places[i]
+	for i in MAISONS.size():
+		var p: Vector3 = MAISONS[i]
 		var face := -1.0 if p.z > 30 else 1.0  # côté de la façade
 		var mur := _matiere(teintes[i % teintes.size()], "crepi", 2.5)
 		var tole := _matiere("9aa4a8" if i % 3 else "9a5a40")
@@ -235,27 +258,7 @@ func _voisins() -> void:
 				_boite(centre, Vector3(pan[1], 0.9, 0.18), mur)
 				_boite(centre + Vector3(0, 0.5, 0), Vector3(pan[1] + 0.1, 0.1, 0.26), socle)
 				_solide(centre, Vector3(pan[1], 0.9, 0.18))
-		_feuillage(p + Vector3(3.2, 0.35, face * 4.3), 0.4, "3f7a32")
-
-
-func _feuille(pivot: Node3D, place: Vector3, taille: Vector3, inclinaison: float) -> void:
-	var boite := BoxMesh.new()
-	boite.size = taille
-	var feuille := MeshInstance3D.new()
-	feuille.mesh = boite
-	feuille.material_override = _matiere("3f8a35")
-	feuille.position = place
-	feuille.rotation.x = inclinaison
-	pivot.add_child(feuille)
-
-
-func _feuillage(place: Vector3, rayon: float, couleur: String) -> void:
-	var boule := SphereMesh.new()
-	boule.radius = rayon
-	boule.height = rayon * 1.7
-	boule.radial_segments = 8
-	boule.rings = 4
-	_maillage(boule, place, _matiere(couleur))
+		vegetation.planter("buisson", p + Vector3(3.2, 0, face * 4.3))
 
 
 func _plan(place: Vector3, taille: Vector2, matiere: Material) -> void:

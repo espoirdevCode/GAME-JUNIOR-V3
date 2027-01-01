@@ -45,3 +45,38 @@ Le sous-titre du jeu garde « Junior ». Faire un essai avant de tout générer 
 | l1_maman_08 | Maman | Regardez-moi ça ! Trempés comme des poissons ! |
 | l1_junior_12 | Junior | Mais on a couru, Maman ! |
 | l1_junior_13 | Junior (tout bas) | Choisir mes amis… Je ne suis plus un bébé ! |
+
+## Lot 3 — les choix
+
+| Fichier | Qui | Texte à donner à l'outil vocal |
+|---|---|---|
+| l3_junior_01 | Junior (tout bas) | Encore la corvée d’eau… |
+| l3_junior_02 | Junior | Non, pas cette fois, Maman !!! |
+| l3_maman_01 | Maman | Pardon ?!!! Tu deviens impoli, Djouniore ! |
+| l3_maman_02 | Maman | Papa ! Sarah ! Venez voir ça !!! |
+| l3_maman_03 | Maman | Sarah, ne suis surtout pas l’exemple de ton frère ! |
+| l3_sarah_01 | Sarah | Oui, Maman… |
+| l3_papa_01 | Papa | Djouniore !!! C’est comme ça qu’on parle à ta mère ?! |
+| l3_junior_03 | Junior (tout bas) | Aïe… Papa est vraiment fâché. |
+| l3_junior_04 | Junior | Pardon, Maman… J’y vais tout de suite. |
+| l3_papa_02 | Papa | Et que ça ne se reproduise plus ! |
+| l3_maman_04 | Maman | Allez, file ! Le seau est devant la porte ! |
+| l3_junior_05 | Junior | Mais c’est toujours moi ! Toujours moi !!! |
+| l3_papa_03 | Papa | Tu oses me répondre ?!!! |
+| l3_junior_06 | Junior (tout bas) | Ce soir, les autres jouent au foot… |
+| l3_junior_07 | Junior | Non, pas ce soir. Débrouille-toi ! |
+| l3_sarah_02 | Sarah | (en pleurant, très triste) Tu deviens méchant… Avant, tu m’aidais toujours. |
+| l3_sarah_03 | Sarah | D’accord, j’arrive ! |
+| l3_sarah_04 | Sarah | Non… Tu n’es pas gentil avec moi. |
+| l3_sarah_05 | Sarah | D’accord, je reste ici. |
+| l3_junior_08 | Junior (tout bas) | Fermée… Pas touche à la chambre des parents ! |
+
+## Lot 4 — le quartier
+
+| Fichier | Qui | Texte à donner à l'outil vocal |
+|---|---|---|
+| l4_mama_rose_01 | Mama Rose | Les mangues ! Elles sont sucrées, les mangues !!! |
+| l4_ya_pierre_01 | Ya Pierre | Djouniore ! Pas d’argent, pas d’orange, hein ! |
+| l4_tata_nadege_01 | Tata Nadège | Dis à ta mère que mes tomates sont arrivées ! |
+| l4_papa_michel_01 | Papa Michel | Bananes ! Les bonnes bananes !!! |
+| l4_mama_cecile_01 | Mama Cécile | Tu pars à l’école sans manger ?! |

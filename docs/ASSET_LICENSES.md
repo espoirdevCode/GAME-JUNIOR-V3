@@ -1,5 +1,8 @@
 # Licences des ressources
 
+- Végétation (`assets/environment/vegetation/`) : « low poly nature pack » de flo-bit, CC0.
+  Source : github.com/flo-bit/low-poly-asset-packs, commit 61bbdb0.
+
 - Sky3D (addons/sky_3d) : MIT, voir addons/sky_3d/LICENSE.txt. Source : github.com/TokisanGames/Sky3D, commit 6924a09.
 
 ## Audio provisoire

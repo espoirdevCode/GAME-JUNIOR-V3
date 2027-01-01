@@ -30,7 +30,7 @@ static func creer(nom: String, base := false) -> Node3D:
 	var tete := sq.find_bone("Head")
 	if tete >= 0:
 		sq.set_bone_pose_scale(tete, Vector3.ONE * float(config["tete"]))
-	_animer(modele, "ual")
+	_animer(modele, "quartier")
 	return modele
 
 
@@ -164,7 +164,7 @@ static func _animer(modele: Node3D, style: String) -> void:
 	lecteur.add_animation_library(Animations.NOM, Animations.librairie(style))
 	lecteur.add_to_group("personnages_animes")
 	lecteur.set_meta("style", style)
-	if style != "ual":
+	if style.begins_with("mixamo"):
 		lecteur.set_meta("sexe", style.get_slice("_", 1))
 	modele.add_child(lecteur)
 

@@ -66,6 +66,11 @@ STABILITE_VOIX = {
     "Voisine": 0.42,
     "Tonton Paul": 0.50,
     "Tata Mado": 0.45,
+    "Mama Rose": 0.40,
+    "Ya Pierre": 0.45,
+    "Tata Nadège": 0.42,
+    "Papa Michel": 0.45,
+    "Mama Cécile": 0.42,
 }
 
 # Personnage -> (genre, âge recherché) pour le choix automatique des voix.
@@ -76,6 +81,9 @@ PROFILS = {
     "Grâce": ("female", "young"), "Voisin": ("male", "middle"),
     "Voisine": ("female", "middle"), "Tonton Paul": ("male", "old"),
     "Tata Mado": ("female", "old"),
+    "Mama Rose": ("female", "old"), "Ya Pierre": ("male", "middle"),
+    "Tata Nadège": ("female", "middle"), "Papa Michel": ("male", "old"),
+    "Mama Cécile": ("female", "middle"),
 }
 
 # nom du fichier : (description en anglais, durée en secondes, boucle)
@@ -94,6 +102,16 @@ ORAGE_BRUITS = {
 }
 
 
+# Jeu d'acteur des répliques à choix.
+ACTING_CHOIX = {
+    "l3_maman_01": "[angry, shocked] Pardon ?!!! Tu deviens impoli, Djouniore !",
+    "l3_maman_02": "[shouts] Papa ! Sarah ! Venez voir ça !!!",
+    "l3_papa_01": "[very angry, shouting] Djouniore !!! C’est comme ça qu’on parle à ta mère ?!",
+    "l3_papa_03": "[furious] Tu oses me répondre ?!!!",
+    "l3_sarah_02": "[crying, very sad, trembling voice] Tu deviens méchant… Avant, tu m’aidais toujours.",
+}
+
+
 def repliques():
     """Liste (personnage, texte dit, nom du fichier) lue dans sons.gd, plus l'orage."""
     source = SONS_GD.read_text(encoding="utf-8")
@@ -106,7 +124,12 @@ def repliques():
     for texte, fichier in sorted(table.items(), key=lambda x: x[1]):
         qui, sep, dit = texte.partition(" : ")
         personnage, texte_brut = (qui, dit) if sep else ("Narrateur", texte)
-        texte_final = ACTING_ORAGE.get(fichier, texte_brut)
+        # Un murmure garde la voix du personnage, en chuchotant.
+        if personnage.endswith(" (tout bas)"):
+            personnage = personnage.removesuffix(" (tout bas)")
+            texte_brut = "[whispers] " + texte_brut
+        # « Junior » est écrit comme il se prononce, sinon on entend « Junier ».
+        texte_final = ACTING_CHOIX.get(fichier, ACTING_ORAGE.get(fichier, texte_brut)).replace("Junior", "Djouniore")
         lignes.append((personnage, texte_final, fichier))
     return lignes
 

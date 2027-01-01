@@ -17,6 +17,12 @@ const PLACE_TELE := Vector3(4.45, 0.1, 1.9)  # sur le canapé, face à la télé
 const Ville = preload("res://scripts/world/ville.gd")
 const Sons = preload("res://scripts/story/sons.gd")
 const Chemin = preload("res://scripts/world/chemin.gd")
+const Jauges = preload("res://scripts/story/jauges.gd")
+const Choix = preload("res://scripts/story/choix.gd")
+const Dispute = preload("res://scripts/story/dispute.gd")
+const Suivi = preload("res://scripts/story/suivi.gd")
+const Quartier = preload("res://scripts/world/quartier.gd")
+const HABITANTS := Quartier.HABITANTS
 
 const DEHORS := Vector3(0, 0, 300)  # hors de portée de la caméra intérieure
 const SEUIL := Vector3(-3.8, 0, -4)  # porte vue de l'intérieur
@@ -36,11 +42,16 @@ const TRAJET_SARAH: Array[Vector3] = [DEHORS + Vector3(3.0, 0, 9.0), DEHORS + Ve
 	DEHORS + Vector3(1.0, 0, 15.0), DEHORS + Vector3(-2.5, 0, 9.5)]
 # [objectif, cible, répliques, geste]. Un PNJ pour cible : conversation filmée.
 # Sinon, Junior agit et murmure : le joueur garde la main.
+# Dans une conversation, un dictionnaire à la place d'une réplique est un choix.
 const ETAPES := [
 	["Va voir Maman à la cuisine", "Maman", [
 		"Maman : Te voilà enfin ! Va chercher de l’eau dehors pour te laver !",
-		"Junior : Maintenant, Maman ?!",
-		"Maman : Non, l’année prochaine ! Le seau est devant la porte, vite !"], ""],
+		{"question": "Junior (tout bas) : Encore la corvée d’eau…", "options": [
+			{"texte": "C’est relou, mais je dois obéir.", "famille": 10, "reputation": -5, "suite": [
+				"Junior : Maintenant, Maman ?!",
+				"Maman : Non, l’année prochaine ! Le seau est devant la porte, vite !"]},
+			{"texte": "Non, pas cette fois !", "famille": -20, "reputation": 10, "dispute": true},
+		]}], ""],
 	["Prends le seau vide, dehors", "Seau", [
 		"Junior (tout bas) : Vide, évidemment…"], "prendre"],
 	["Remplis le seau au robinet", "Robinet", [
@@ -58,7 +69,13 @@ const ETAPES := [
 		"Sarah : Grand frère ! Regarde mon dessin, c’est nous quatre !",
 		"Junior : Wouah ! Mais pourquoi je suis aussi grand ?",
 		"Sarah : Parce que tu es mon grand frère ! Tu m’aides ce soir ?",
-		"Junior : Oui, promis !"], "recevoir"],
+		{"question": "Junior (tout bas) : Ce soir, les autres jouent au foot…", "options": [
+			{"texte": "Oui, je vais l’aider.", "famille": 15, "reputation": -5, "suite": [
+				"Junior : Oui, promis !"]},
+			{"texte": "Non, j’ai mieux à faire.", "famille": -20, "reputation": 10, "suite": [
+				"Junior : Non, pas ce soir. Débrouille-toi !",
+				"Sarah : Tu deviens méchant… Avant, tu m’aidais toujours."]},
+		]}], "recevoir"],
 	["Parle à Papa au portail", "Papa", [
 		"Papa : Junior ! Approche. Tiens, pour le transport.",
 		"Junior : Merci, Papa !",
@@ -99,6 +116,10 @@ var _message := ""
 var _message_fin := 0
 var _sons: Sons
 var _suivante := false  # le joueur veut la réplique suivante
+var _jauges: Jauges
+var _choix: Choix
+var _dispute: Dispute
+var _suivi: Suivi
 
 
 func _ready() -> void:
@@ -120,6 +141,15 @@ func _ready() -> void:
 	add_child(_mise_en_scene)
 	_mise_en_scene.bouton_passer(BoutonTactile.new())
 	_aide()
+	_jauges = Jauges.new()
+	add_child(_jauges)
+	_choix = Choix.new()
+	add_child(_choix)
+	_dispute = Dispute.new(self)
+	add_child(_dispute)
+	_suivi = Suivi.new(self)
+	add_child(_suivi)
+	_jauges.hide()  # elles apparaissent après l'ouverture
 	_cinematique()
 
 
@@ -211,7 +241,7 @@ func _personnages() -> void:
 		modele.add_child(etiquette)
 	_pnj["Sarah"].approche.connect(_sarah_parle)
 	_presenter_papa(false)
-	_passants()
+	Quartier.peupler(_exterieur, _junior, _saluer)
 	var ville := Ville.new()
 	ville.name = "Ville"
 	ville.parcelle = _exterieur
@@ -289,6 +319,7 @@ func _changer_de_zone(dehors: bool) -> void:
 		_junior.global_position = SEUIL + Vector3(0, 0.02, 0.8)
 		_junior.body.rotation.y = 0.0
 	_junior.placer_camera()
+	_suivi.transporter()
 
 
 func sortir() -> void:
@@ -386,41 +417,7 @@ func _cinematique() -> void:
 	_junior.body.rotation.y = 0.0
 	_junior.jouer("idle")
 	_fin_scene()
-
-
-# Habitants de la rue : ils saluent Junior quand il approche.
-# [nom, corps de base, position, trajet (vide : reste sur place), réplique]
-const HABITANTS := [
-	["Voisin", "Voisin", Vector3(-14, 0, 26), [Vector3(14, 0, 26), Vector3(-14, 0, 26)],
-		"Voisin : Eh, Junior ! Bien dormi ?!"],
-	["Voisine", "Voisine", Vector3(14, 0, 28.5), [Vector3(-14, 0, 28.5), Vector3(14, 0, 28.5)],
-		"Voisine : Dis bonjour à ta maman !"],
-	["Brice", "Junior", Vector3(-4, 0, 24.5), [], "Brice : Junior ! Foot après les cours, hein !"],
-	["Tonton Paul", "Papa", Vector3(7, 0, 24.5), [], "Tonton Paul : File à l’école, champion !"],
-	["Tata Mado", "Maman", Vector3(-10, 0, 24.5), [], "Tata Mado : Hé ! Comme tu as grandi, toi !"],
-	["Grâce", "Sarah", Vector3(10, 0, 27), [], "Grâce : Elle est où, Sarah ?"],
-]
-
-
-func _passants() -> void:
-	for h: Array in HABITANTS:
-		var modele: Node3D = Fabrique.creer(h[1], true)
-		modele.name = h[0]
-		_exterieur.add_child(modele)
-		modele.position = h[2]
-		modele.rotation.y = PI  # face à la parcelle
-		var nom := Label3D.new()
-		nom.text = h[0]
-		nom.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-		nom.pixel_size = 0.004
-		nom.position.y = 2.1
-		modele.add_child(nom)
-		var comportement := Pnj.new()
-		comportement.junior = _junior
-		for point: Vector3 in h[3]:
-			comportement.trajet.append(DEHORS + point)
-		comportement.approche.connect(_saluer.bind(h[4]))
-		modele.add_child(comportement)
+	_jauges.show()
 
 
 func _saluer(texte: String) -> void:
@@ -493,6 +490,7 @@ func _orage() -> void:
 	# Sarah reste à la maison, devant la télé ; Junior reprend la main.
 	await _sarah_regarde_la_tele(sarah, lecteur)
 	_fin_scene()
+	_suivi.activer()
 
 
 # Sarah contourne les meubles jusqu'au canapé, s'assoit et la télé s'allume.
@@ -615,6 +613,7 @@ func _cadrer_replique(replique: String) -> void:
 # Fin du chapitre : Junior part sur la route, la caméra s'élève sur le quartier.
 func _final() -> void:
 	_termine = true
+	_suivi.arreter()
 	_debut_scene()
 	_objectif.text = ""
 	_bouton_action.hide()
@@ -858,10 +857,21 @@ func _converser(cible: String, repliques: Array) -> void:
 		commande.hide()
 	_bouton_action.hide()
 	_geste(cible, ETAPES[_etape][3])
-	while _ligne < repliques.size():
+	var file: Array = repliques.duplicate()
+	while not file.is_empty():
+		var element: Variant = file.pop_front()
+		if element is Dictionary:
+			var option: Dictionary = await _choisir(element)
+			if option.get("dispute", false):
+				if not await _dispute.jouer():
+					_cinema = true  # partie terminée : plus rien ne répond
+					return
+			else:
+				file = option["suite"] + file
+			continue
 		_suivante = false
-		var reste := _dire(repliques[_ligne])
-		_cadrer_replique(repliques[_ligne])
+		var reste := _dire(element)
+		_cadrer_replique(element)
 		while reste > 0.0 and not _suivante:
 			await get_tree().process_frame
 			reste -= get_process_delta_time()
@@ -882,6 +892,16 @@ func _converser(cible: String, repliques: Array) -> void:
 	_bloquer(false)
 	if cible == "Sarah":
 		_orage()
+
+
+# Junior hésite : le joueur décide, et les jauges bougent.
+func _choisir(choix: Dictionary) -> Dictionary:
+	_dialogue.text = ""
+	_sons.dire(choix["question"])
+	var reponses: Array = choix["options"].map(func(o: Dictionary) -> String: return o["texte"])
+	var option: Dictionary = choix["options"][await _choix.demander(choix["question"], reponses)]
+	_jauges.changer(option["famille"], option["reputation"])
+	return option
 
 
 # La porte de la douche s'ouvre, Junior entre avec son seau, et ressort propre.
