@@ -212,7 +212,7 @@ func _personnages() -> void:
 	_main_gauche = Fabrique.main_droite(_junior.body)
 	_main_gauche.bone_name = "LeftHand"
 	Fabrique.porter_haut(_junior.body, false)  # la chemise est sur le lit
-	_objets["Chemise"] = _objet(Vector3(0.45, 0.08, 0.35), Color("9fd3e6"), POINTS["Chemise"])
+	_objets["Chemise"] = _objet(Vector3(0.45, 0.08, 0.35), Color("282b4e"), POINTS["Chemise"])
 	_objets["Seau"] = _seau(POINTS["Seau"])
 	_bulle = Label3D.new()
 	_bulle.billboard = BaseMaterial3D.BILLBOARD_ENABLED
@@ -648,6 +648,9 @@ func _final() -> void:
 	_objectif.get_parent().add_child(suivant)
 	suivant.set_anchors_and_offsets_preset(Control.PRESET_CENTER_BOTTOM, Control.PRESET_MODE_MINSIZE, 180)
 	_mise_en_scene._bouton.hide()
+	# Le chapitre suivant s'ouvre tout seul.
+	await get_tree().create_timer(8.0).timeout
+	get_tree().change_scene_to_file("res://scenes/chapitre2.tscn")
 
 
 func _aide() -> void:

@@ -17,12 +17,16 @@ const HABITANTS := [
 		"Voisin : Eh, Junior ! Bien dormi ?!", "idle", 0.0],
 	["Voisine", "Voisine", Vector3(14, 0, 28.5), [Vector3(-40, 0, 28.5), Vector3(36, 0, 28.5)],
 		"Voisine : Dis bonjour à ta maman !", "idle", 0.0],
-	["Brice", "Junior", Vector3(-4, 0, 27.4), [Vector3(-32, 0, 27.4), Vector3(-2, 0, 27.4)],
+	["Brice", "Eleve_g", Vector3(-4, 0, 27.4), [Vector3(-32, 0, 27.4), Vector3(-2, 0, 27.4)],
 		"Brice : Junior ! Foot après les cours, hein !", "idle", 0.0],
 	["Passant", "Papa", Vector3(10.9, 0, 30), [Vector3(10.9, 0, 54.5), Vector3(10.9, 0, 29.5)], "", "idle", 0.0],
 	["Passante", "Maman", Vector3(-20.9, 0, 52), [Vector3(-20.9, 0, 29.5), Vector3(-20.9, 0, 54.5)], "", "idle", 0.0],
-	["Écolier", "Junior", Vector3(-40, 0, 54.5), [Vector3(40, 0, 54.5), Vector3(-40, 0, 54.5)], "", "idle", 0.0],
+	["Écolier", "Eleve_g", Vector3(-40, 0, 54.5), [Vector3(40, 0, 54.5), Vector3(-40, 0, 54.5)], "", "idle", 0.0],
 	["Cliente", "Voisine", Vector3(30, 0, 53.5), [Vector3(-34, 0, 53.5), Vector3(30, 0, 53.5)], "", "idle", 0.0],
+	["Écolière", "Eleve_f", Vector3(-30, 0, 26.8), [Vector3(30, 0, 26.8), Vector3(-30, 0, 26.8)], "", "idle", 0.0],
+	["Élève du général", "Eleve_g_general", Vector3(34, 0, 26.8), [Vector3(-36, 0, 26.8), Vector3(34, 0, 26.8)], "", "idle", 0.0],
+	["Élève du lycée général", "Eleve_f_general", Vector3(-36, 0, 53.5), [Vector3(34, 0, 53.5), Vector3(-36, 0, 53.5)], "", "idle", 0.0],
+	["Merveille", "Eleve_f", Vector3(-2.5, 0, 24.6), [], "Merveille : Junior, tu as fini l’exercice de maths ?", "idle", 0.0],
 	# Ceux qui sont occupés.
 	["Tonton Paul", "Papa", Vector3(7, 0, 23.95), [], "Tonton Paul : File à l’école, champion !", "sit_talk", 0.0],
 	["Tata Mado", "Maman", Vector3(-10, 0, 24.5), [], "Tata Mado : Hé ! Comme tu as grandi, toi !", "talk", PI / 2],
@@ -40,7 +44,7 @@ const HABITANTS := [
 # « saluer » reçoit la réplique quand Junior approche.
 static func peupler(parcelle: Node3D, junior: Node3D, saluer: Callable) -> void:
 	for h: Array in HABITANTS:
-		var modele: Node3D = Fabrique.creer(h[1], true)
+		var modele: Node3D = Fabrique.creer(h[1], not String(h[1]).begins_with("Eleve"))
 		modele.name = h[0]
 		parcelle.add_child(modele)
 		modele.position = h[2]

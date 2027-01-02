@@ -1,0 +1,9 @@
+[gd_resource type="StandardMaterial3D" format=3 uid="uid://bifhqroikstwg"]
+
+[ext_resource type="Texture2D" uid="uid://c6le1rv2485bq" path="res://assets/foliage/Textures/Plant JelloBush.png" id="1_iung3"]
+
+[resource]
+transparency = 2
+alpha_scissor_threshold = 0.12
+cull_mode = 2
+albedo_texture = ExtResource("1_iung3")

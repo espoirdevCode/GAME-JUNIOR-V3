@@ -16,8 +16,9 @@ const Taxi = preload("res://scripts/world/taxi.gd")
 const BoutonTactile = preload("res://scripts/ui/touch_button.gd")
 
 const DEPART := Vector3(-7, 0.05, 12.6)
-const PRES_DU_MAT := Vector3(3.5, 0, 2.5)
+const PRES_DU_MAT := Vector3(-1, 0, -15.5)
 const RECREATION := Vector3(2.5, 0, -2)
+const REPONSES := ["Ça va. Tu as fait l’exercice ?", "Doucement… Et toi ?", "Le prof n’a pas rigolé aujourd’hui !"]
 const MOQUERIES := ["Élève : Bébé à sa maman !!!", "Élève : Tiens, l’intello est tout seul !"]
 
 var etape := ""  # lue par les tests
@@ -32,6 +33,10 @@ var _sons: Sons
 var _lycee: Lycee
 var _fleche: Label3D
 var _acteurs := {}  # nom -> comportement
+var _eleves: Array[Node3D] = []  # ceux des deux salles
+var _causeurs: Array[Node3D] = []  # assis sur la table après les cours
+var _tour := 0.0
+var _guide := ""
 var _cible := Vector3.INF
 var _portee := 1.8
 var _automatique := false  # l'arrivée suffit, sans E
@@ -82,29 +87,29 @@ func _personnages() -> void:
 	add_child(_junior)
 	_junior.camera_libre = true
 	(_junior.get_node("Camera3D") as Camera3D).far = 180.0
-	# La tenue du lycée : chemise blanche, pantalon bleu nuit.
+	# La tenue du lycée technique.
 	Fabrique.porter_haut(_junior.body, true)  # sinon le torse nu traverse le haut
-	for paire in [["Hoody", Color("f4f4f0")], ["Pants", Color("25314f")]]:
-		var piece: MeshInstance3D = _junior.body.find_children(paire[0], "MeshInstance3D", true, false)[0]
-		(piece.material_override as ShaderMaterial).set_shader_parameter("teinte", paire[1])
 	_acteur("Kevin", "Kevin", PRES_DU_MAT + Vector3(0.9, 0, -0.4), -PI / 2)
 	_acteur("Patrick", "Patrick", PRES_DU_MAT + Vector3(-0.5, 0, 0), PI / 2)
-	_acteur("M. Ngoma", "Professeur", Vector3(-14.4, 0, -9), PI / 2)
-	_acteur("Élève", "Eleve", PRES_DU_MAT + Vector3(0.8, 0, 0.9), -PI * 0.7)
-	_acteur("Élève 2", "Eleve", PRES_DU_MAT + Vector3(1.8, 0, 0.2), -PI / 2)
+	_acteur("M. Ngoma", "Professeur", _lycee.m(Vector3(-14.4, Lycee.ETAGE, -9)), PI / 2 + Lycee.ANGLE)
+	_acteur("Élève", "Eleve_g", PRES_DU_MAT + Vector3(0.8, 0, 0.9), -PI * 0.7)
+	_acteur("Élève 2", "Eleve_g", PRES_DU_MAT + Vector3(1.8, 0, 0.2), -PI / 2)
 	# Le cartable de Patrick, dans les bras de Kevin.
 	var sac := Node3D.new()
 	sac.name = "Cartable"
 	sac.position = PRES_DU_MAT + Vector3(0.6, 1.05, -0.4)
 	add_child(sac)
 	_visuel(sac, Vector3.ZERO, Vector3(0.22, 0.36, 0.34), Color("7a2e2e"))
-	# La classe : des élèves sur les bancs, immobiles (léger pour le téléphone).
-	for i in _lycee.bancs.size():
-		for cote in [-0.34, 0.34]:
-			var place: Vector3 = _lycee.bancs[i] + Vector3(0, 0, cote)
-			if place.distance_to(Lycee.PLACE_JUNIOR) < 0.5 or (i + int(cote > 0)) % 3 == 0:
-				continue
-			_assis(place)
+	# Les classes : deux élèves par banc, bien écartés, calmes (léger pour le téléphone).
+	for liste in [_lycee.bancs, _lycee.bancs_bas]:
+		for i in liste.size():
+			for cote in [-0.42, 0.42]:
+				var place: Vector3 = liste[i] + _lycee.tourner(Vector3(0, 0, cote))
+				if place.distance_to(_lycee.m(Lycee.PLACE)) < 0.5 or (i + int(cote > 0)) % 3 == 0:
+					continue
+				if liste == _lycee.bancs_bas and i % 2 == 1:
+					continue
+				_assis(place, _eleves.size())
 
 
 func _acteur(nom: String, modele_nom: String, place: Vector3, angle: float) -> void:
@@ -131,15 +136,67 @@ func _acteur(nom: String, modele_nom: String, place: Vector3, angle: float) -> v
 		modele.add_child(etiquette)
 
 
-func _assis(place: Vector3) -> void:
-	var eleve := Fabrique.creer("Eleve")
-	eleve.position = place + Vector3(-0.3, 0, 0)  # la pose recule le bassin de 0,3 m
-	eleve.rotation.y = -PI / 2
+func _assis(place: Vector3, numero: int) -> void:
+	var eleve := Fabrique.creer("Eleve_f" if numero % 2 else "Eleve_g")
+	eleve.position = place + _lycee.tourner(Vector3(-0.3, 0, 0))  # la pose recule le bassin de 0,3 m
+	eleve.rotation.y = -PI / 2 + Lycee.ANGLE
 	add_child(eleve)
+	for maillage: MeshInstance3D in eleve.find_children("*", "MeshInstance3D", true, false):
+		maillage.visibility_range_end = 28.0
+		maillage.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	var anim: AnimationPlayer = eleve.get_node("Animation")
 	anim.play("jeu/sit_idle")
 	anim.advance(randf())
 	anim.active = false
+	_eleves.append(eleve)
+
+
+func _jouer_geste(eleve: Node3D, nom: String) -> void:
+	var anim: AnimationPlayer = eleve.get_node("Animation")
+	anim.active = true
+	anim.play("jeu/" + nom)
+	anim.advance(0.0)
+
+
+# Plus de cours : certains partent, d'autres s'assoient sur la table pour causer.
+func _fin_des_cours() -> void:
+	var haut := _eleves.filter(func(e: Node3D) -> bool: return e.position.y > 1.0)
+	var bas := _eleves.filter(func(e: Node3D) -> bool: return e.position.y <= 1.0)
+	for i in range(2):
+		var place: Vector3 = _lycee.bancs[0] + _lycee.tourner(Vector3(-0.34, 0.33, -0.42 + 0.84 * i))
+		haut[i].position = place
+		haut[i].rotation.y = PI / 2 + Lycee.ANGLE
+		_jouer_geste(haut[i], "sit_idle")
+		_causeurs.append(haut[i])
+	for i in range(2, haut.size(), 2):
+		haut[i].hide()
+	for i in mini(3, bas.size()):
+		var eleve: Node3D = bas[i]
+		eleve.position = Vector3(-3.0 + i * 2.5, 0, 2.0 + i * 1.5)
+		(eleve.get_node("Animation") as AnimationPlayer).active = true
+		var marche := Pnj.new()
+		marche.junior = _junior
+		marche.econome = true
+		marche.trajet = [Lycee.PORTAIL + Vector3(i - 1.0, 0, -1), eleve.position]
+		eleve.add_child(marche)
+		_eleves.erase(eleve)
+
+
+# E près d'un élève : on se parle, et lui seul fait le geste pendant qu'il répond.
+func _bavarder() -> void:
+	for eleve: Node3D in _eleves:
+		if eleve.visible and eleve.global_position.distance_to(_junior.global_position) < 1.5:
+			_occupe = true
+			_annoncer("Junior : Ça va ?")
+			await get_tree().create_timer(1.4).timeout
+			var anim: AnimationPlayer = eleve.get_node("Animation")
+			var avant := anim.assigned_animation
+			_jouer_geste(eleve, "sit_talk")
+			_annoncer("Élève : %s" % REPONSES.pick_random())
+			await get_tree().create_timer(2.5).timeout
+			anim.play(avant)
+			_occupe = false
+			return
 
 
 func _placer(nom: String, place: Vector3, angle: float) -> void:
@@ -165,7 +222,7 @@ func _histoire() -> void:
 	await _aller("entrer", "Entre au lycée", Lycee.PORTAIL + Vector3(0, 0, -2.5), 2.5, true)
 	await _aller("patrick", "Qu’est-ce qui se passe près du mât ?", PRES_DU_MAT, 2.6)
 	await _scene_patrick()
-	await _aller("classe", "Va en classe et assieds-toi à ta table-banc", Lycee.PLACE_JUNIOR + Vector3(0.5, 0, 0), 1.6)
+	await _aller("classe", "Monte l’escalier : ta salle est à l’étage", _lycee.m(Lycee.PLACE + Vector3(0.5, 0, 0)), 1.6)
 	await _scene_classe()
 	await _aller("kevin", "Récréation : Kevin t’attend dans la cour", RECREATION, 2.4)
 	await _scene_recreation()
@@ -191,16 +248,46 @@ func _aller(nom: String, texte: String, place: Vector3, portee: float, auto := f
 
 func _pres() -> bool:
 	var ecart := _junior.global_position - _cible
+	if absf(ecart.y) > 1.2:  # pas depuis l'autre étage
+		return false
 	return Vector2(ecart.x, ecart.z).length() < _portee
 
 
 func _agir() -> void:
-	if _occupe or _junior.est_occupe() or _cible == Vector3.INF or not _pres():
+	if _occupe or _junior.est_occupe():
+		return
+	if _cible == Vector3.INF or not _pres():
+		_bavarder()
 		return
 	_atteint.emit()
 
 
-func _process(_delta: float) -> void:
+# La flèche montre le chemin : escalier, porte, puis la place.
+func _guider() -> void:
+	var p := _lycee.local(_junior.global_position)
+	var but := _lycee.local(_cible)
+	if but.y > 1.0:  # vers la salle de l'étage
+		if p.y <= 1.0:
+			but = Lycee.ESCALIER_BAS if p.y < 0.2 else Lycee.ESCALIER_HAUT
+		elif p.z > -4.0:
+			but = Lycee.PORTE
+	elif p.y > 1.0:  # redescendre
+		if p.z < -4.0:
+			but = Lycee.PORTE
+		else:
+			but = Lycee.ESCALIER_HAUT if p.x < -3.4 else Lycee.ESCALIER_BAS
+	_fleche.position = _lycee.m(but) + Vector3(0, 2.0, 0)
+
+
+func _process(delta: float) -> void:
+	if _cible != Vector3.INF:
+		_guider()
+	_tour -= delta
+	if _tour <= 0.0 and _causeurs.size() == 2:  # l'un parle, l'autre écoute
+		_tour = 3.0
+		_jouer_geste(_causeurs[0], "sit_talk")
+		_jouer_geste(_causeurs[1], "sit_idle")
+		_causeurs.reverse()
 	_sons.actualiser(true, meteo.valeurs["pluie"], false, _junior.animator.assigned_animation, false)
 	var vers_ballon := _lycee.ballon.global_position - _junior.global_position
 	vers_ballon.y = 0.0
@@ -348,7 +435,7 @@ func _scene_patrick() -> void:
 	# Patrick n'est pas dans la classe de Junior.
 	_placer("Patrick", Vector3(15, 0, -14), 0.0)
 	_acteurs["Patrick"].get_parent().hide()
-	_placer("Kevin", _lycee.bancs[7] + Vector3(0.9, 0, 0.9), -PI / 2)
+	_placer("Kevin", _lycee.bancs[7] + _lycee.tourner(Vector3(0.9, 0, 0.9)), -PI / 2 + Lycee.ANGLE)
 	_placer("Élève", Vector3(-5, 0, -5), PI)
 	_placer("Élève 2", Vector3(-4, 0, -6), PI)
 	await _mise_en_scene.fondu(0.0, 0.4)
@@ -358,13 +445,13 @@ func _scene_patrick() -> void:
 func _scene_classe() -> void:
 	_debut_scene()
 	_junior.set_physics_process(false)
-	_junior.global_position = Lycee.PLACE_JUNIOR
-	_junior.body.rotation.y = -PI / 2
-	_junior.body.position = Vector3.ZERO
-	_junior.body.position.x = -_junior.RECUL
+	_junior.global_position = _lycee.m(Lycee.PLACE)
+	_junior.body.rotation.y = -PI / 2 + Lycee.ANGLE
+	_junior.body.position = _lycee.tourner(Vector3(-_junior.RECUL, 0, 0))
 	_junior.jouer("sit_idle")
-	var vue_classe := Vector3(-6.2, 3.1, -6.0)
-	_mise_en_scene.cadrer(vue_classe, Vector3(-13, 0.8, -9.5))
+	var niveau := Vector3(0, Lycee.ETAGE, 0)
+	var vue_classe := _lycee.m(Vector3(-5.4, 2.8, -5.4) + niveau)
+	_mise_en_scene.cadrer(vue_classe, _lycee.m(Vector3(-12, 0.8, -9.5) + niveau))
 	await _parler(["M. Ngoma : Asseyez-vous !!! Aujourd’hui, interrogation orale.",
 		"M. Ngoma : Junior ! Tu commences."], false)
 	var questions := [
@@ -374,15 +461,15 @@ func _scene_classe() -> void:
 	]
 	var justes := 0
 	for q: Array in questions:
-		_mise_en_scene.cadrer(vue_classe, Vector3(-13, 0.8, -9.5))
+		_mise_en_scene.cadrer(vue_classe, _lycee.m(Vector3(-12, 0.8, -9.5) + niveau))
 		await _replique(q[0], false)
 		var n: int = await _choix.demander(q[0], q[1])
 		var bon: bool = n == q[2]
 		justes += int(bon)
 		_jauges.changer(3 if bon else -2, 0)
-		_mise_en_scene.cadrer(Vector3(-11.5, 1.8, -8.2), Vector3(-14.4, 1.4, -9))
+		_mise_en_scene.cadrer(_lycee.m(Vector3(-11.5, 1.8, -8.2) + niveau), _lycee.m(Vector3(-14.4, 1.4, -9) + niveau))
 		await _replique("M. Ngoma : Très bien !" if bon else "M. Ngoma : Non !!! Révise tes leçons !", false)
-	_mise_en_scene.cadrer(vue_classe, Vector3(-13, 0.8, -9.5))
+	_mise_en_scene.cadrer(vue_classe, _lycee.m(Vector3(-12, 0.8, -9.5) + niveau))
 	await _replique("M. Ngoma : La meilleure note, encore une fois !" if justes == 3
 		else "M. Ngoma : Tu peux faire mieux, Junior.", false)
 	await _parler(["Kevin : Oh !!! Le chouchou du professeur !",
@@ -390,11 +477,12 @@ func _scene_classe() -> void:
 	await _mise_en_scene.fondu(1.0, 0.4)
 	_junior.body.position = Vector3.ZERO
 	_junior.jouer("idle")
-	_junior.global_position = Lycee.PLACE_JUNIOR + Vector3(0.6, 0.05, 0)
+	_junior.global_position = _lycee.m(Lycee.PLACE + Vector3(0.6, 0.05, 0))
 	_junior.body.rotation.y = 0.0
 	_placer("Kevin", RECREATION + Vector3(0.5, 0, -0.5), 0.0)
 	_placer("Élève", RECREATION + Vector3(1.5, 0, -0.8), -0.4)
 	_placer("Élève 2", RECREATION + Vector3(-0.5, 0, -1.2), 0.3)
+	_fin_des_cours()
 	await _mise_en_scene.fondu(0.0, 0.4)
 	_fin_scene()
 
@@ -430,13 +518,15 @@ func _scene_sortie() -> void:
 	await _parler(["Kevin : Passe !!! Passe le ballon !",
 		"Élève : Buuut !!! Kevin, tu es le meilleur !",
 		"Junior (tout bas) : Ils rigolent bien, quand même…"], false)
-	await _decider("Junior (tout bas) : Juste regarder, ce n’est rien…", [
+	var reste: int = await _decider("Junior (tout bas) : Juste regarder, ce n’est rien…", [
 		{"texte": "Je rentre, Maman m’attend.", "famille": 5, "reputation": -5, "suite": [
 			"Junior (tout bas) : Non. Je rentre."]},
 		{"texte": "Je regarde une minute…", "famille": -10, "reputation": 5, "suite": [
 			"Junior (tout bas) : Une minute… Puis une autre…",
 			"Junior (tout bas) : Il fait déjà noir ?! Maman va me tuer !!!"]},
 	], false)
+	if reste == 1:
+		ciel.current_time = 18.6  # la nuit tombe
 	await _parler(["Junior (tout bas) : Et si j’avais dit oui ?…"])
 
 
